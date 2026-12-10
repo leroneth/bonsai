@@ -71,6 +71,11 @@ a{color:var(--moss)}
 .chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border-radius:999px;background:var(--card2);font-size:15px;line-height:1.2;border:0;font-weight:600;white-space:nowrap;-webkit-appearance:none;appearance:none}
 .chip.on{background:var(--moss);color:light-dark(#fff,#10160f)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+/* yatay kayan kapsül satırı: sadece kendi içinde yana kayar, sayfayı oynatmaz */
+.chips.hs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x proximity;margin:12px -16px;padding:0 16px;scroll-padding:0 16px;scrollbar-width:none}
+.chips.hs::-webkit-scrollbar{display:none}
+.chips.hs .chip{flex:none;scroll-snap-align:start}
+@media(min-width:632px){.chips.hs{margin:12px 0;padding:0;scroll-padding:0}}
 .tag{display:inline-flex;align-items:center;min-height:26px;font-size:13px;line-height:1.2;font-weight:600;padding:3px 10px;border-radius:9px;background:var(--card2);color:var(--mute);white-space:nowrap}
 .tag.moss{background:var(--mossbg);color:var(--moss)}.tag.clay{background:var(--claybg);color:var(--clay)}.tag.frost{background:var(--frostbg);color:var(--frost)}
 input[type=text],input[type=date],input[type=month],input[type=search],select,textarea{width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card2);padding:10px 14px;font-size:16px}
@@ -805,7 +810,7 @@ let spFilter = "all", spQ = "";
 const drops = n => `<span class="drops" aria-label="susuzluk ${n}/3">${"●".repeat(n)}${"○".repeat(3 - n)}</span>`;
 function viewSpeciesList(app) {
   app.innerHTML = `<div class="top"><div><h1>Türler</h1><div class="sub">${SPECIES.length} tür · senin iklimine göre takvim</div></div></div>
-  <input type="search" id="sq" placeholder="Ara: akçaağaç, ardıç, olive…" value="${esc(spQ)}"><div class="chips" style="margin:10px 0">${Object.entries(GRP).map(([k, v]) => `<button class="chip ${k === spFilter ? "on" : ""}" data-g="${k}">${v}</button>`).join("")}</div>
+  <input type="search" id="sq" placeholder="Ara: akçaağaç, ardıç, olive…" value="${esc(spQ)}"><div class="chips hs">${Object.entries(GRP).map(([k, v]) => `<button class="chip ${k === spFilter ? "on" : ""}" data-g="${k}">${v}</button>`).join("")}</div>
   <div class="card" id="sll"></div>
   <div class="sec">Her türde geçerli kurallar</div><div class="card">${RULES.map(r => `<div class="task"><div class="ti">${ic("leaf")}</div><div><b>${r.t}</b><p>${r.d}</p></div></div>`).join("")}</div>`;
   const draw = () => { const q = spQ.toLocaleLowerCase("tr");
