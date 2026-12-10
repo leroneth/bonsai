@@ -38,7 +38,7 @@ textarea{overflow-x:hidden}::-webkit-scrollbar{display:none}
 button,a,label,input,select,textarea{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
+button{cursor:pointer;-webkit-appearance:none;appearance:none}
 a{color:var(--moss)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -68,10 +68,10 @@ a{color:var(--moss)}
 .btn.warn{background:var(--claybg);color:var(--clay)}
 .btn svg{width:18px;height:18px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--card2);font-size:14px;border:0;font-weight:500;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border-radius:999px;background:var(--card2);font-size:15px;line-height:1.2;border:0;font-weight:600;white-space:nowrap;-webkit-appearance:none;appearance:none}
 .chip.on{background:var(--moss);color:light-dark(#fff,#10160f)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:8px;background:var(--card2);color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;min-height:26px;font-size:13px;line-height:1.2;font-weight:600;padding:3px 10px;border-radius:9px;background:var(--card2);color:var(--mute);white-space:nowrap}
 .tag.moss{background:var(--mossbg);color:var(--moss)}.tag.clay{background:var(--claybg);color:var(--clay)}.tag.frost{background:var(--frostbg);color:var(--frost)}
 input[type=text],input[type=date],input[type=month],input[type=search],select,textarea{width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card2);padding:10px 14px;font-size:16px}
 textarea{min-height:90px;resize:vertical}
@@ -218,7 +218,7 @@ pre.out{white-space:pre-wrap;background:var(--card2);border-radius:14px;padding:
 .sl:first-child{border-top:0}
 .sl b{font-size:15px}
 .sl i{color:var(--mute);font-size:13px}
-.sl .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.sl .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .drops{color:var(--frost);letter-spacing:1px}
 .sp h3{font-size:15px;margin:16px 0 4px}
 .sp p{margin:0;font-size:15px}
