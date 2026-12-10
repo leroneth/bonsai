@@ -1,4 +1,5 @@
 /* Bonsai türleri — bakım verisi.
+   Metinlerdeki {m}, {m+2} gibi işaretler yerel tomurcuk ayına göre ay adına çevrilir.
    Aylar "referans iklime" göre yazıldı: Kuzey yarımküre, tomurcukların Mart'ta şiştiği ılıman iklim
    (İstanbul, Barselona, Londra benzeri). Uygulama bunu senin konumunun iklimine göre kaydırır.
    group: dec (yaprak döken) | con (iğne yapraklı) | flw (çiçek/meyve) | evg (her dem yeşil geniş yaprak)
@@ -34,9 +35,9 @@ S({ id: "trident", tr: "Üç dilli akçaağaç", en: "Trident maple", lat: "Acer
   minC: -5, sun: "Bahar: tam güneş · Yaz: öğleden sonra yarı gölge", thirst: 3, level: "Kolay–orta", repotY: [2, 3], wireDays: 21, verified: true,
   cal: { repot: [3], prune: [1, 2], trim: [5, 6, 7, 8], defol: [6], wire: [12, 1, 2, 5, 6], feed: [4, 5, 6, 7, 8, 9, 10], shade: [7, 8] },
   w: "Toprağı hafif nemli tut. Büyüme mevsiminde günde iki kez kontrol et, sıcak günlerde iki kez sulaman gerekebilir. Kışın günde bir kontrol yeter; 5–7 günde bir sulamak yetebilir.",
-  p: "Bahar sürgünlerini serbest bırak, sertleşince (genelde Mayıs) iki yaprağa geri kes. Kalın dal kesimleri kışın, yapraksızken. Bir seferde yaprakların %25–30'undan fazlasını alma.",
+  p: "Bahar sürgünlerini serbest bırak, sertleşince (senin ikliminde genelde {m+2}) iki yaprağa geri kes. Kalın dal kesimleri kışın, yapraksızken. Bir seferde yaprakların %25–30'undan fazlasını alma.",
   wi: "Yapraklar döküldükten sonra (kışın, sert bükmeden) ya da bahar yaprakları sertleşince. Alüminyum tel kullan. Tel 1–2 ayda kabuğa gömülmeye başlar; 2–3 haftada bir kontrol et.",
-  r: "Tomurcuklar şişerken (Mart civarı). Takvime değil tomurcuğa bak. Kök kesimini kaldırır; genç ağaçta 2 yılda bir.",
+  r: "Tomurcuklar şişerken (senin ikliminde {m} civarı). Takvime değil tomurcuğa bak. Kök kesimini kaldırır; genç ağaçta 2 yılda bir.",
   f: "Genç ağaca bahardan sonbahara azotlu gübre. Olgun ağaca sürgünler sertleştikten sonra daha hafif, organik gübre. Saksı değişiminden sonra 4–6 hafta bekle.",
   k: "Dışarıda kışlamalı, soğuklanma şart. Köklü akçaağaçlar dondan daha çabuk etkilenir; saksıdayken −5°C civarından itibaren koru.",
   defol: "Sağlıklı ağaçta, sürgünler sertleşince dış taçtaki yaprakların %80–90'ı alınabilir; ikinci, daha küçük yapraklı bir sürgün verir. Zayıf ağaçta ve saksı değiştirdiğin yıl yapma.",
@@ -46,14 +47,14 @@ S({ id: "trident", tr: "Üç dilli akçaağaç", en: "Trident maple", lat: "Acer
 
 S({ id: "pyracantha", tr: "Ateş dikeni", en: "Pyracantha / Firethorn", lat: "Pyracantha spp.", group: "flw", place: "out",
   minC: -5, sun: "Tam güneş ya da yarı gölge", thirst: 2, level: "Kolay", repotY: [3, 4], wireDays: 30, verified: true,
-  cal: { repot: [3], prune: [2, 3], trim: [6, 7], defol: [6], wire: [5, 6, 7], feed: [4, 5, 6, 7, 8, 9], flower: [5], fruit: [9, 10, 11, 12], special: { l: "Eski meyveleri temizle", m: [3] } },
+  cal: { repot: [3], prune: [2, 3], trim: [6, 7], defol: [6], wire: [5, 6, 7], feed: [4, 5, 6, 7, 8, 9], flower: [5], fruit: [9, 10, 11, 12], special: { l: "Meyve temizliği", m: [3], p: "Geçen yıldan kalan meyveleri erken baharda temizle; ağacın gücü yeni sürgüne gitsin." } },
   w: "Yazın kurumaya bırakma: fazla kuru kalırsa meyveler erken dökülür. Kışın da kontrol etmeye devam et.",
   p: "Yaşlı dalları erken baharda kes. Çiçeklenmeden sonra yeni sürgünleri şekle göre kısalt. Yaz sonunda ağır budama yapma: gelecek yılın çiçekleri geçen yılın sürgünlerinde oluşur.",
   wi: "Yeni sürgünler kolay şekil alır. İki yaşındaki dallar bile kırılgan olabilir; dikkatli tel sar. Sertleşmiş dalın yerine oturması uzun sürer.",
   r: "3–4 yılda bir, yaprak tomurcukları uzarken. Kök rahatsız edilmesinden hoşlanmaz; ağır kök kesimi çiçeklenmeyi azaltabilir.",
   f: "Bahardan yaz sonuna dengeli gübre. Saksı değişiminden sonra 4–6 hafta bekle.",
   k: "P. coccinea türleri dona dayanıklıdır, −10°C altında koru. P. angustifolia saksıda ancak −2°C'ye güvenilir. Türünü bilmiyorsan −5°C'de korumaya al. Geç bahar donu çiçeklere zarar verir.",
-  defol: "Haziranda büyük yaprakları tek tek almak dallanmayı artırır.",
+  defol: "{m+3} ayında büyük yaprakları tek tek almak dallanmayı artırır.",
   m: ["Yaz sonunda ağır budayıp çiçek dallarını almak", "Yazın susuz bırakmak (meyve dökümü)", "Kırılgan yaşlı dala sert tel"],
   z: "Yaprak biti, tırtıl, kabuklu bit, yaprak galeri sineği, ateş yanıklığı (fireblight). Çiçeklenirken yağmur meyve tutumunu düşürür.",
   src: ["b4mPyr", "rhs", "clem"] }),
@@ -64,7 +65,7 @@ S({ id: "juniper", tr: "Ardıç (pullu: Çin, Shimpaku, Procumbens)", en: "Junip
   w: "Sıkışmış organik toprakta fazla sulama kök çürütür. İnorganik bonsai toprağında yüzey kuruyunca bol sula; kuruya yakın tutmayı tolere eder ama tamamen kurutma.",
   p: "Uç koparma (pinching) yapma: tepe uçlarını koparmak ağacı zayıflatır ve iğne yapraklı genç yapraklara dönüşe yol açar. Uzun sürgünleri makasla bir çatala kadar geri kes, iç kısmı seyrelt. Her dalda yeterli yeşil bırak; yeşilsiz kalan dal ölür.",
   wi: "Yılın her zamanı tel sarılabilir; 0°C ve altında sert bükme yapma. Telin oturması 3 ay ile 1 yıl sürer. Yazın odun kalınlaşınca tel gömülebilir; ayda bir kontrol et.",
-  r: "3–5 yılda bir. Bonsai4me Ağustos–Eylül'ü tercih eder, bahar da yaygın. Asla tamamen kök çıplak bırakma; toprağın en fazla üçte birini (en çok yarısını) değiştir.",
+  r: "3–5 yılda bir. Bonsai4me yaz sonunu (senin ikliminde {m+5}–{m+6}) tercih eder, bahar da yaygın. Asla tamamen kök çıplak bırakma; toprağın en fazla üçte birini (en çok yarısını) değiştir.",
   f: "İki haftada bir. Bahardan yaz ortasına azotlu, yaz sonundan kışa dengeli gübre.",
   k: "Asla içeride tutma: ölü ardıç haftalarca, aylarca yeşil görünmeye devam eder. −10°C altında koru. Shimpaku kışın bronzlaşabilir, normal.",
   m: ["İçeride tutmak (en sık ölüm nedeni)", "Uç koparmak", "Bir seferde fazla yeşil almak", "Ölüp yeşil kalan ağacı 'iyi' sanmak"],
@@ -249,20 +250,20 @@ S({ id: "privet", tr: "Kurtbağrı", en: "Privet", lat: "Ligustrum spp.", group:
 /* ---------- İğne yapraklılar ---------- */
 S({ id: "jbp", tr: "Japon kara çamı", en: "Japanese black pine", lat: "Pinus thunbergii", group: "con", place: "out",
   minC: -10, sun: "Tam güneş", thirst: 2, level: "İleri", repotY: [3, 5], wireDays: 45,
-  cal: { repot: [3, 4], prune: [10, 11], trim: [6], wire: [10, 11, 12, 1, 2], feed: [3, 4, 5, 6, 8, 9, 10], special: { l: "İğne seyreltme", m: [10, 11] } },
+  cal: { repot: [3, 4], prune: [10, 11], trim: [6], wire: [10, 11, 12, 1, 2], feed: [3, 4, 5, 6, 8, 9, 10], special: { l: "İğne seyreltme", m: [10, 11], p: "Güçlü bölgelerde eski iğneleri seyrelterek gücü ağaç boyunca dengele; içeri ışık girsin." } },
   w: "Kuruyunca bol sula; sürekli ıslak tutma.", p: "Mum kesimi (decandling) yaz başında, yalnızca güçlü ağaçta. Sonbaharda iğne seyrelt.", wi: "Sonbahar–kış.",
   r: "Tomurcuklar uzarken, 3–5 yılda bir; tamamen kök çıplak yapma, mikorizayı koru.", f: "Bol; mum kesimi sonrası tekrar.", k: "Dayanıklı.",
   m: ["Zayıf ağaçta mum kesimi", "Aynı yıl ağır saksı değişimi ve mum kesimi"], z: "Çam kese böceği, yaprak biti.", src: ["b4m", "bt"] }),
 
 S({ id: "jwp", tr: "Japon ak çamı", en: "Japanese white pine", lat: "Pinus parviflora", group: "con", place: "out",
   minC: -15, sun: "Tam güneş", thirst: 1, level: "İleri", repotY: [3, 5], wireDays: 60,
-  cal: { repot: [3, 4], trim: [5], wire: [10, 11, 12, 1, 2], feed: [4, 5, 6, 9, 10], special: { l: "İğne seyreltme", m: [10, 11] } },
+  cal: { repot: [3, 4], trim: [5], wire: [10, 11, 12, 1, 2], feed: [4, 5, 6, 9, 10], special: { l: "İğne seyreltme", m: [10, 11], p: "Güçlü bölgelerde eski iğneleri seyrelterek gücü ağaç boyunca dengele; içeri ışık girsin." } },
   w: "Kuruya yakın sever; fazla sulama kökleri bozar.", p: "Mum kesimi yapılmaz; mumları kısmen kısalt.", wi: "Sonbahar–kış.", r: "Bahar, 3–5 yılda bir.", f: "Bahar ve sonbahar.", k: "Çok dayanıklı.",
   m: ["Kara çam gibi mum kesmek"], z: "", src: ["b4m"] }),
 
 S({ id: "scots", tr: "Sarıçam", en: "Scots pine", lat: "Pinus sylvestris", group: "con", place: "out",
   minC: -20, sun: "Tam güneş", thirst: 2, level: "Orta", repotY: [3, 5], wireDays: 60,
-  cal: { repot: [3, 4], trim: [5], wire: [10, 11, 12, 1, 2], feed: [4, 5, 6, 7, 8, 9, 10], special: { l: "İğne seyreltme", m: [9, 10] } },
+  cal: { repot: [3, 4], trim: [5], wire: [10, 11, 12, 1, 2], feed: [4, 5, 6, 7, 8, 9, 10], special: { l: "İğne seyreltme", m: [9, 10], p: "Eski iğneleri seyrelterek içeri ışık girmesini sağla." } },
   w: "Kuruyunca sula.", p: "Tek sürgün verir: mumları baharda kısalt.", wi: "Sonbahar–kış.", r: "Bahar.", f: "Büyüme mevsimi.", k: "Çok dayanıklı.",
   m: [], z: "", src: ["b4m"] }),
 
