@@ -466,8 +466,8 @@ function tasksFor(t, m = curMonth()) {
     else if (!lf || daysBetween(lf.d, td) >= 14) A("feed", "do", "Gübre zamanı", `${lf ? "Son gübre " + ago(lf.d) + ". " : ""}${sx(sp.f, sp).replace(/\s*Saksı değişiminden sonra 4–6 hafta bekle\.?/, "")}${weak ? " Zayıf ağaçta yarı doz." : ""}`);
     else A("feed", "info", "Gübre güncel", `Son gübre ${ago(lf.d)}.`); }
   if (has("shade") && t.place !== "in") A("shade", "info", "Öğleden sonra gölge", "Yaz öğle güneşi yaprakları yakabilir; hafif gölge ya da gölge filesi.");
-  if (has("flower")) A("flower", "info", "Çiçek dönemi", sp.id === "pyracantha" ? "Solan çiçekleri koparma: meyveye dönüşür. Çiçeklenirken yağmur meyve tutumunu düşürür." : "Çiçek dönemi; bu sırada gübreyi hafiflet.");
-  if (has("fruit")) A("fruit", "info", "Meyve dönemi", sp.id === "pyracantha" ? "Toprağı kurutma, yoksa meyveler erken dökülür." : "Ağacı yormamak için meyveleri seyrelt.");
+  if (has("flower")) A("flower", "info", "Çiçek dönemi", sp.id.startsWith("pyracantha") ? "Solan çiçekleri koparma: meyveye dönüşür. Çiçeklenirken yağmur meyve tutumunu düşürür." : "Çiçek dönemi; bu sırada gübreyi hafiflet.");
+  if (has("fruit")) A("fruit", "info", "Meyve dönemi", sp.id.startsWith("pyracantha") ? "Toprağı kurutma, yoksa meyveler erken dökülür." : "Ağacı yormamak için meyveleri seyrelt.");
   if (sp.cal.special && has("special")) A("special", "info", sp.cal.special.l, sp.cal.special.p || "");
   if (has("out") && t.place === "in") A("out", "info", "Dışarı çıkarabilirsin", `Geceler ${T(sp.minC)}°C'nin üstündeyse dışarıda daha çok ışık alır. Önce birkaç gün yarı gölgede alıştır.`);
   for (const w of (t.wires || []).filter(w => !w.off)) { const n = daysBetween(w.chk || w.d, td); if (n >= sp.wireDays) L.push({ k: "wire", s: "do", i: "wire", h: "Teli kontrol et", p: `${w.where ? esc(w.where) + " · " : ""}${daysBetween(w.d, td)} gündür takılı. Kabuğa gömülmeye başladıysa sök.`, wire: w.id }); }
@@ -652,7 +652,7 @@ async function viewTree(id) {
   if (wires.length) h += `<div class="sec">Takılı teller</div><div class="card">${wires.map(w => `<div class="task"><div class="ti">${ic("wire")}</div><div class="grow"><b>${esc(w.where || "Tel")}</b><p>${fmtD(w.d)} · ${daysBetween(w.d, today())} gün · son kontrol ${ago(w.chk || w.d)}</p></div><button class="btn ghost" style="min-height:36px" data-uw="${t.id}|${w.id}">Söktüm</button></div>`).join("")}</div>`;
   h += `<div class="sec">Fotoğraflar · ${photos.length}</div><div class="card">${photos.length ? `<div class="pgrid">${photos.slice().reverse().slice(0, 9).map(p => `<button data-ph="${p.id}"><img alt="" src="${purl(p)}"><span>${fmtD(p.d)}</span></button>`).join("")}</div>
     <div class="btns" style="margin-top:10px">${photos.length > 1 ? `<button class="btn" id="tcmp">Önce / sonra</button><button class="btn" id="ttl">${ic("play")}Zaman atlamalı</button>` : ""}</div>` : `<p class="small muted" style="margin:0">Her ay aynı açıdan bir fotoğraf çek. Kamera bir önceki fotoğrafı yarı saydam gösterir, açıyı tutturursun.</p>`}</div>`;
-  h += `<div class="sec">Geçmiş</div><div class="card tl">${items.length ? items.map(x => x.kind === "photo" ? `<div class="tli"><span class="d">${fmtD(x.d)}</span><img alt="" src="${purl(x)}"></div>` : `<div class="tli"><span class="d">${fmtD(x.d)}</span><div class="grow"><b class="small">${LT[x.type]?.[0] || x.type}</b>${x.note ? `<div class="tiny muted">${esc(x.note)}</div>` : ""}</div><button class="x" data-dl="${x.id}" aria-label="Kaydı sil">${ic("x")}</button></div>`).join("") : `<p class="small muted" style="margin:0">Henüz kayıt yok.</p>`}</div>
+  h += `<div class="sec">Geçmiş</div><div class="card tl">${items.length ? items.map(x => x.kind === "photo" ? `<div class="tli"><span class="d">${fmtD(x.d)}</span><img alt="" src="${purl(x)}"></div>` : `<div class="tli"><span class="d">${fmtD(x.d)}</span><div class="grow"><b class="small">${LT[x.type]?.[0] || x.type}</b>${x.note ? `<div class="tiny muted">${esc(x.note)}</div>` : ""}</div><button class="x" data-el="${x.id}" aria-label="Kaydı düzenle">${ic("edit")}</button></div>`).join("") : `<p class="small muted" style="margin:0">Henüz kayıt yok.</p>`}</div>
   <div class="sec">Topluluğa sor</div><div class="card"><p class="small muted" style="margin:0 0 10px">r/Bonsai'de ilk sorulan şey konumun, ağacın geçmişi ve fotoğraf. Hepsini tek metinde hazırlar.</p><button class="btn" id="treddit">${ic("copy")}r/Bonsai sorusu hazırla</button></div>`;
   app.innerHTML = h;
   $("#ted").onclick = () => editTree(id); $("#tlog").onclick = () => logSheet(id);
@@ -661,9 +661,24 @@ async function viewTree(id) {
   if ($("#tcmp")) $("#tcmp").onclick = () => compare(photos); if ($("#ttl")) $("#ttl").onclick = () => timelapse(photos);
   $("#treddit").onclick = () => redditPost(t);
   document.querySelectorAll("[data-ph]").forEach(b => b.onclick = () => photoSheet(photos.find(p => p.id === b.dataset.ph), t));
-  document.querySelectorAll("[data-dl]").forEach(b => b.onclick = () => askConfirm("Bu kayıt silinsin mi?", "Sil", () => { t.logs = t.logs.filter(l => l.id !== b.dataset.dl); save(); route(); }));
+  document.querySelectorAll("[data-el]").forEach(b => b.onclick = () => editLog(t, b.dataset.el));
   document.querySelectorAll("[data-uw]").forEach(b => b.onclick = () => { const [tid, w] = b.dataset.uw.split("|"), u = snapUndo(t); addLog(t, { type: "unwire", wire: w }); toast("Tel söküldü", u); route(); });
   document.querySelectorAll("[data-wc]").forEach(b => b.onclick = () => { const u = snapUndo(t); addLog(t, { type: "wirecheck" }); toast("Tel kontrolü kaydedildi", u); route(); });
+}
+function syncDerived(t) { const r = (t.logs || []).filter(l => l.type === "repot").sort((a, b) => a.d < b.d ? -1 : 1).pop(); if (r) t.repot = r.d; }
+function editLog(t, id) {
+  const l = t.logs.find(x => x.id === id); if (!l) return; const o = { type: l.type };
+  const types = Object.entries(LT).filter(([k]) => !["wire", "unwire", "wirecheck"].includes(k) || k === l.type);
+  sheet(`${sh("Kaydı düzenle")}<div class="chips" style="flex-wrap:wrap">${types.map(([k, [n]]) => `<button class="chip ${k === l.type ? "on" : ""}" data-lt="${k}">${n}</button>`).join("")}</div>
+    <label class="f" for="ed">Tarih</label><input type="date" id="ed" value="${l.d}" max="${today()}">
+    <label class="f" for="en">Not</label><textarea id="en">${esc(l.note)}</textarea>
+    <div class="btns" style="margin-top:14px"><button class="btn pri" id="esv">Kaydet</button><button class="btn warn" id="edel">Sil</button></div>`);
+  document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; });
+  $("#esv").onclick = () => { const d = $("#ed").value || l.d; if (d !== l.d) { l.d = d; l.ts = d === today() ? Date.now() : parseD(d).getTime() + 12 * 3600e3; }
+    l.type = o.type; l.note = $("#en").value.trim();
+    if (l.type === "wire") { const w = (t.wires || []).find(w => w.d === l.d || w.where === l.note); if (w) { w.where = l.note; } }
+    syncDerived(t); save(); closeSheet(); toast("Kayıt güncellendi"); route(); };
+  $("#edel").onclick = () => askConfirm("Bu kayıt silinsin mi?", "Sil", () => { const u = snapUndo(t); t.logs = t.logs.filter(x => x.id !== id); syncDerived(t); save(); toast("Kayıt silindi", u); route(); });
 }
 function photoSheet(p, t) {
   sheet(`${sh(fmtD(p.d))}<img alt="" src="${purl(p)}" style="width:100%;border-radius:16px;display:block"><label class="f" for="pd">Tarih</label><input type="date" id="pd" value="${p.d}" max="${today()}"><div class="btns" style="margin-top:12px"><button class="btn pri" id="psv">Kaydet</button><button class="btn warn" id="pdel">Sil</button></div>`);
