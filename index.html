@@ -38,6 +38,7 @@ textarea{overflow-x:hidden}::-webkit-scrollbar{display:none}
 button,a,label,input,select,textarea{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
+p,li,dd,.st,.small,.tiny{text-wrap:pretty}
 button{cursor:pointer;-webkit-appearance:none;appearance:none}
 a{color:var(--moss)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -66,7 +67,7 @@ a{color:var(--moss)}
 .btn.pri{background:var(--moss);color:light-dark(#fff,#10160f)}
 .btn.ghost{background:transparent;border:1px solid var(--line)}
 .btn.warn{background:var(--claybg);color:var(--clay)}
-.btn svg{width:18px;height:18px}
+.btn svg{width:18px;height:18px;flex:none}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border-radius:999px;background:var(--card2);font-size:15px;line-height:1.2;border:0;font-weight:600;white-space:nowrap;-webkit-appearance:none;appearance:none}
 .chip.on{background:var(--moss);color:light-dark(#fff,#10160f)}
@@ -135,7 +136,7 @@ label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .al.frost{background:var(--frostbg);color:var(--frost)}.al.clay{background:var(--claybg);color:var(--clay)}.al.sun{background:var(--sunbg);color:var(--sun)}.al.moss{background:var(--mossbg);color:var(--moss)}
 .al p{margin:2px 0 0;color:var(--ink);font-size:14px;opacity:.85}
 /* su kartı */
-.wt{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.wt{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
 .wt:first-of-type{border-top:0;padding-top:4px}
 .av{width:48px;height:48px;border-radius:14px;background:var(--mossbg);flex:none;overflow:hidden;display:grid;place-items:center;color:var(--moss)}
 .av img{width:100%;height:100%;object-fit:cover}
@@ -146,7 +147,7 @@ label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .wt .nm{font-weight:700}
 .wt .st{font-size:13px;color:var(--mute)}
 .wbtns{display:flex;gap:6px;margin-top:8px}
-.wbtns .btn{min-height:38px;font-size:14px;padding:0 12px}
+.wbtns .btn{min-height:40px;font-size:14px;padding:0 10px;flex:1 1 0;white-space:nowrap}
 .task{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .task:first-of-type{border-top:0;padding-top:2px}
 .task .ti{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--mossbg);color:var(--moss)}
@@ -181,7 +182,7 @@ details[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
 .tl{position:relative}
 .tli{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);align-items:flex-start}
 .tli:first-child{border-top:0}
-.tli .d{font-size:12px;color:var(--mute);width:70px;flex:none;padding-top:2px}
+.tli .d{font-size:12px;color:var(--mute);width:78px;flex:none;padding-top:2px;white-space:nowrap}
 .tli .x{margin-left:auto;border:0;background:none;color:var(--mute);width:32px;height:32px;border-radius:10px;flex:none}
 .tli img{width:96px;border-radius:12px;display:block}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -303,6 +304,7 @@ const P = {
   shade: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v8a2 2 0 0 1-4 0"/>',
 };
 const PH = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="223 237 560 560" class="ts" aria-hidden="true"><g transform="translate(512 540) scale(.84) translate(-516 -568)"><path d="M543.9 790.5 L538.3 776.2 L536.6 762.5 L538.6 747.8 L544.3 731.9 L552.9 714.8 L563.6 696.6 L574.9 677.1 L585.5 655.4 L593.0 630.8 L594.3 603.6 L587.4 576.7 L574.1 553.5 L562.3 539.6 L551.6 526.7 L542.1 514.9 L534.1 504.1 L527.9 494.6 L523.3 486.3 L520.3 479.1 L518.6 472.4 L518.4 465.3 L520.6 456.9 L525.9 447.1 L538.3 432.7 L544.3 423.7 L549.8 414.6 L554.6 405.6 L558.7 396.6 L562.1 387.5 L564.5 378.4 L566.1 369.2 L566.6 360.1 L566.0 351.1 L564.4 342.3 L561.7 333.7 L558.4 326.5 L537.6 333.5 L539.3 341.2 L539.7 347.4 L539.3 353.3 L538.2 359.0 L536.4 364.6 L534.0 370.1 L530.9 375.8 L527.2 381.7 L522.8 387.7 L517.8 394.0 L512.1 400.5 L505.7 407.3 L494.7 417.6 L483.7 432.0 L475.8 447.5 L471.5 464.2 L470.9 481.4 L473.7 498.2 L479.1 514.4 L486.5 530.0 L495.2 545.1 L504.8 560.1 L515.2 575.1 L525.9 590.5 L532.1 605.2 L531.4 614.4 L528.1 622.2 L522.7 631.7 L514.7 644.1 L504.2 658.9 L492.3 676.0 L480.2 695.7 L469.4 718.5 L461.8 745.1 L459.9 775.8 L466.1 809.5Z" fill="var(--tt)" stroke="var(--tt)" stroke-width="2" stroke-linejoin="round"/><path d="M538.5 548.3 L523.6 545.7 L508.9 543.0 L494.4 540.1 L480.1 536.9 L465.9 533.6 L452.0 530.1 L438.3 526.5 L424.8 522.8 L411.6 519.0 L398.7 515.2 L386.1 511.3 L373.7 507.3 L370.3 516.7 L382.2 521.7 L394.6 526.8 L407.2 531.8 L420.2 536.7 L433.5 541.6 L447.0 546.4 L460.8 551.0 L474.9 555.5 L489.2 559.9 L503.8 564.1 L518.6 568.0 L533.5 571.7Z" fill="var(--tt)" stroke="var(--tt)" stroke-width="2" stroke-linejoin="round"/><path d="M513.0 467.9 L526.3 466.1 L539.5 464.4 L552.5 462.8 L565.5 461.2 L578.3 459.4 L591.0 457.4 L603.6 455.2 L616.0 452.5 L628.3 449.3 L640.4 445.6 L652.2 441.2 L663.7 436.2 L660.3 427.8 L648.6 432.0 L637.0 435.3 L625.2 438.0 L613.3 440.1 L601.2 441.8 L589.0 443.1 L576.5 444.1 L563.8 444.9 L551.0 445.6 L537.9 446.3 L524.5 447.1 L511.0 448.1Z" fill="var(--tt)" stroke="var(--tt)" stroke-width="2" stroke-linejoin="round"/><path d="M522.0 412.8 L513.0 410.6 L504.3 408.7 L495.9 406.9 L487.8 405.4 L479.9 404.0 L472.3 402.7 L464.9 401.6 L457.7 400.7 L450.7 399.8 L443.8 399.1 L437.1 398.5 L430.5 398.0 L429.5 406.0 L436.0 407.1 L442.6 408.2 L449.3 409.5 L456.1 410.9 L463.0 412.4 L470.2 414.0 L477.5 415.8 L485.1 417.7 L492.9 419.8 L501.0 422.1 L509.4 424.6 L518.0 427.2Z" fill="var(--tt)" stroke="var(--tt)" stroke-width="2" stroke-linejoin="round"/><path d="M398.0 314.8 A17.2 17.2 0 0 1 406.1 287.2 A21.5 21.5 0 0 1 431.0 261.5 A24.5 24.5 0 0 1 467.4 243.1 A29.8 29.8 0 0 1 515.7 231.7 A28.7 28.7 0 0 1 563.5 230.2 A25.9 25.9 0 0 1 606.2 236.4 A31.5 31.5 0 0 1 655.3 255.4 A25.7 25.7 0 0 1 687.5 283.6 A19.7 19.7 0 0 1 698.0 314.7 Q563.0 341.9 398.0 314.8Z" fill="var(--tf)"/><path d="M322.0 425.3 A21.8 21.8 0 0 1 338.0 392.6 A23.6 23.6 0 0 1 372.5 373.5 A26.0 26.0 0 0 1 415.4 367.3 A26.6 26.6 0 0 1 459.2 374.8 A20.8 20.8 0 0 1 489.3 391.9 A22.4 22.4 0 0 1 506.0 425.3 Q423.2 443.9 322.0 425.3Z" fill="var(--tf)"/><path d="M574.0 455.1 A17.4 17.4 0 0 1 583.8 427.9 A26.2 26.2 0 0 1 618.9 401.9 A26.1 26.1 0 0 1 661.0 390.6 A34.8 34.8 0 0 1 718.9 392.5 A30.1 30.1 0 0 1 765.6 410.8 A16.8 16.8 0 0 1 785.8 430.1 A15.8 15.8 0 0 1 794.0 455.1 Q695.0 476.2 574.0 455.1Z" fill="var(--tf)"/><path d="M232.0 535.1 A18.6 18.6 0 0 1 243.8 506.3 A19.8 19.8 0 0 1 270.2 486.5 A29.7 29.7 0 0 1 317.3 471.7 A25.6 25.6 0 0 1 360.0 469.3 A21.5 21.5 0 0 1 395.4 474.2 A25.1 25.1 0 0 1 434.5 489.1 A21.4 21.4 0 0 1 461.1 512.9 A14.0 14.0 0 0 1 468.0 535.1 Q361.8 556.2 232.0 535.1Z" fill="var(--tf)"/><path d="M282 768 H748 L716 842 Q712 852 700 852 H330 Q318 852 314 842 Z" fill="var(--tp)"/><rect x="262" y="742" width="506" height="34" rx="8" fill="var(--tp)"/><rect x="262" y="768" width="506" height="8" fill="var(--tr)"/><rect x="346" y="852" width="44" height="14" rx="3" fill="var(--tr)"/><rect x="640" y="852" width="44" height="14" rx="3" fill="var(--tr)"/></g></svg>`;
+const CPH = `<svg viewBox="0 0 100 100" class="ts" aria-hidden="true"><path d="M50 72 C50 58 49 46 51 34" fill="none" stroke="var(--tt)" stroke-width="4" stroke-linecap="round"/><path d="M51 44 C40 44 31 37 29 27 C40 26 49 32 51 44Z" fill="var(--tf)"/><path d="M51 35 C60 34 68 27 71 17 C60 17 52 24 51 35Z" fill="var(--tf)"/><path d="M28 70 H72 L67 86 Q66 89 63 89 H37 Q34 89 33 86Z" fill="var(--tp)"/><rect x="25" y="66" width="50" height="7" rx="2" fill="var(--tp)"/><rect x="25" y="71" width="50" height="2" fill="var(--tr)"/></svg>`;
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
 /* ---------- durum ---------- */
@@ -344,14 +346,16 @@ function compress(file, max = 1600) {
 /* ---------- hava ve iklim (Open-Meteo, anahtar gerekmez) ---------- */
 async function fetchWeather(force) {
   const s = st.settings; if (s.lat == null) return;
-  if (!force && st.weather && st.weather.lat === s.lat && Date.now() - st.weather.at < 3600e3) return;
+  const age = st.weather ? Date.now() - st.weather.at : -1;
+  if (!force && st.weather && st.weather.lat === s.lat && age >= 0 && age < 3600e3 && st.weather.d?.time?.includes(today())) return;
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,et0_fao_evapotranspiration&current=temperature_2m,wind_speed_10m,precipitation&past_days=14&forecast_days=7&timezone=auto`;
   const r = await fetch(u); if (!r.ok) throw new Error("hava " + r.status);
   const j = await r.json(); st.weather = { at: Date.now(), lat: s.lat, d: j.daily, cur: j.current }; save();
 }
 async function fetchClimate(force) {
   const s = st.settings; if (s.lat == null) return;
-  if (!force && s.climate && s.climate.lat === s.lat && Date.now() - s.climate.at < 30 * 864e5) return;
+  const cage = s.climate ? Date.now() - s.climate.at : -1;
+  if (!force && s.climate && s.climate.lat === s.lat && cage >= 0 && cage < 30 * 864e5) return;
   const end = new Date(Date.now() - 8 * 864e5), start = new Date(end); start.setFullYear(start.getFullYear() - 3);
   const u = `https://archive-api.open-meteo.com/v1/archive?latitude=${s.lat}&longitude=${s.lon}&start_date=${dstr(start)}&end_date=${dstr(end)}&daily=temperature_2m_mean,temperature_2m_min&timezone=auto`;
   const r = await fetch(u); if (!r.ok) throw new Error("iklim " + r.status);
@@ -492,10 +496,11 @@ function tasksFor(t, m = curMonth()) {
 /* ---------- gezinme ---------- */
 const TABS = [["bugun", "Bugün", "today"], ["agaclar", "Ağaçlar", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
 function route() { const h = (location.hash || "#bugun").slice(1); const base = h.split("-")[0];
-  $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (base === "agac" && id === "agaclar") || (base === "tur" && id === "turler") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
+  $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (base === "agac" && id === "agaclar") || (base === "tur" && id === "turler") || (base === "celik" && id === "agaclar") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
   const app = $("#app"); window.scrollTo(0, 0);
   if (base === "agac") return viewTree(h.slice(5));
   if (base === "tur") return viewSpecies(h.slice(4));
+  if (base === "celik") return viewCutting(h.slice(6));
   ({ bugun: viewToday, agaclar: viewTrees, takvim: viewCal, turler: viewSpeciesList, ayarlar: viewSettings }[base] || viewToday)(app);
 }
 window.addEventListener("hashchange", () => { if ($("#ov").classList.contains("on")) closeSheet(); route(); });
@@ -525,7 +530,7 @@ function waterRow(t) {
   const sp = SPM[t.sp], ws = waterStatus(t);
   let col = "var(--moss)", txt = "", pct = 0;
   if (ws.state === "noweather") txt = "Hava verisi yok: toprağı parmakla kontrol et.";
-  else if (ws.state === "unknown") txt = ws.stale ? `Son sulama ${ago(ws.last.d)}. Hava verisi güncelleniyor; şimdilik parmakla kontrol et.` : ws.old ? `Son sulama ${ago(ws.last.d)}: kontrol et ve kaydet.` : "Sulama kaydı yok. Sulayınca kaydet, ritmini öğrenmeye başlasın.";
+  else if (ws.state === "unknown") txt = ws.stale ? `Son sulama ${ago(ws.last.d)}. Hava yenileniyor, parmakla kontrol et.` : ws.old ? `Son sulama ${ago(ws.last.d)}: kontrol et ve kaydet.` : "Sulama kaydı yok. Sulayınca kaydet, ritmini öğrenmeye başlasın.";
   else { pct = Math.min(100, Math.round(ws.ratio * 100)); col = ws.state === "dry" ? "var(--clay)" : ws.state === "check" ? "var(--sun)" : "var(--moss)";
     txt = (ws.state === "dry" ? "Kurumuş olabilir, hemen kontrol et" : ws.state === "check" ? "Kurumaya yaklaşıyor, kontrol et" : "Muhtemelen hâlâ nemli") + ` · son sulama ${ago(ws.last.d)}`;
     if (ws.checkedToday) txt += " · bugün kontrol edildi"; if (ws.rain) txt += ` · ${Math.round(ws.rain.mm)} mm yağmur hesaba katıldı, yine de bak`; }
@@ -543,7 +548,7 @@ function viewToday(app) {
   if (st.weather) { const c = st.weather.cur || {};
     h += `<div class="card"><div class="now"><b>${c.temperature_2m != null ? T(c.temperature_2m) + "°" : "—"}</b><span class="muted small">şimdi · ${nw(`rüzgâr ${c.wind_speed_10m != null ? Math.round(c.wind_speed_10m) : "—"} km/sa`)} · ${nw(`buharlaşma ${wd("et0_fao_evapotranspiration", today())?.toFixed(1).replace(".", ",") ?? "—"} mm`)}</span></div>${weekStrip()}</div>`; }
   else if (s.lat != null) h += wErr ? `<div class="card"><div class="row"><span class="grow small">Hava durumu alınamadı. İnternet bağlantını kontrol et; bu arada toprağı parmakla kontrol et.</span><button class="btn" id="wretry">Tekrar dene</button></div></div>` : `<div class="card muted small">Hava durumu alınıyor…</div>`;
-  const al = alerts(); if (al.length) h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${a.k === "balc" ? `<button class="btn ghost" style="margin-top:8px;min-height:36px" data-balc="${a.t.id}">Güneş alıyor, gizle</button>` : ""}</div></div>`).join("");
+  const al = [...alerts(), ...cutAlerts()]; if (al.length) h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${a.k === "balc" ? `<button class="btn ghost" style="margin-top:8px;min-height:36px" data-balc="${a.t.id}">Güneş alıyor, gizle</button>` : ""}</div></div>`).join("");
   if (st.trees.length) {
     h += `<div class="sec">Su · takvimle değil, kontrol ederek</div><div class="card">${st.trees.map(waterRow).join("")}</div>`;
     const all = st.trees.flatMap(t => tasksFor(t).map(x => ({ ...x, t })));
@@ -551,9 +556,10 @@ function viewToday(app) {
     h += `<div class="sec">${MONL[curMonth() - 1]} · yapılacaklar</div><div class="card">${doL.length ? doL.map(taskRow).join("") : `<p class="muted small" style="margin:0">Bu ay acil bir iş yok. Bol güneş, doğru su.</p>`}</div>`;
     if (info.length) h += `<details class="card"><summary style="font-weight:700;cursor:pointer;min-height:28px">Bu ayın notları (${info.length})</summary>${info.map(taskRow).join("")}</details>`;
   }
+  if ((st.cuttings || []).some(c => cAlive(c) > 0)) h += `<div class="sec">Çelikler</div><div class="card">${st.cuttings.filter(c => cAlive(c) > 0).map(cutRow).join("")}</div>`;
   const r = RULES[Math.floor(Date.now() / 864e5) % RULES.length];
   h += `<div class="sec">Günün kuralı</div><div class="card rule"><b>${r.t}</b><p class="small muted" style="margin:4px 0 0">${r.d}</p></div>`;
-  app.innerHTML = h; fillCovers(); bindToday();
+  app.innerHTML = h; fillCovers(); bindToday(); bindCutRows();
 }
 function taskRow(x) { return `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
 function bindToday() {
@@ -584,9 +590,12 @@ function viewTrees(app) {
   if (!st.trees.length) h += `<div class="card"><p style="margin:0 0 12px">Henüz ağaç yok.</p><button class="btn pri" id="add2">${ic("plus")}İlk ağacını ekle</button></div>`;
   else h += `<div class="tgrid">${st.trees.map(t => { const sp = SPM[t.sp]; const ws = waterStatus(t);
     const tag = ws.state === "dry" ? `<span class="tag clay">kontrol et</span>` : ws.state === "check" ? `<span class="tag">yakında</span>` : "";
-    return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(subName(t) || spS(sp))}</span> ${tag}</div></a>`; }).join("")}</div>
-    <div class="sec">Toplu işlemler</div><div class="card"><div class="btns"><button class="btn" id="batch">${ic("note")}Toplu kayıt</button><button class="btn" id="sitter">${ic("share")}Bakıcı notu</button></div><p class="tiny muted" style="margin:10px 0 0">Toplu kayıt: aynı gün birden fazla ağaca yapılan işi tek seferde gir. Bakıcı notu: tatile giderken bırakılacak talimat.</p></div>`;
-  app.innerHTML = h; fillCovers();
+    return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(subName(t) || PLACE[t.place])}</span> ${tag}</div></a>`; }).join("")}</div>
+`;
+  const cs = st.cuttings || [];
+  h += `<div class="sec row"><span class="grow">Çelikler${cs.length ? " · " + cs.reduce((a, c) => a + cAlive(c), 0) + " canlı" : ""}</span></div><div class="card">${cs.length ? cs.map(c => cutRow(c, true)).join("") : `<p class="small muted" style="margin:0 0 10px">Köklendirmeye çalıştığın çelikleri burada takip edebilirsin: köklenme süresi, nem kontrolü, kubbe ve don uyarıları.</p>`}<div class="btns" style="margin-top:${cs.length ? 12 : 0}px"><button class="btn" id="cadd">${ic("plus")}Çelik ekle</button></div></div>`;
+  if (st.trees.length) h += `<div class="sec">Toplu işlemler</div><div class="card"><div class="btns"><button class="btn" id="batch">${ic("note")}Toplu kayıt</button><button class="btn" id="sitter">${ic("share")}Bakıcı notu</button></div><p class="tiny muted" style="margin:10px 0 0">Toplu kayıt: aynı gün birden fazla ağaca yapılan işi tek seferde gir. Bakıcı notu: tatile giderken bırakılacak talimat (çelikler dahil).</p></div>`;
+  app.innerHTML = h; fillCovers(); bindCutRows(); $("#cadd").onclick = () => editCutting();
   [$("#add"), $("#add2")].forEach(b => b && (b.onclick = () => editTree()));
   if ($("#batch")) $("#batch").onclick = batchLog; if ($("#sitter")) $("#sitter").onclick = sitterNote;
 }
@@ -599,11 +608,20 @@ function bindPicker(onPick) {
 }
 const segH = (name, opts, cur) => `<div class="seg" data-seg="${name}">${Object.entries(opts).map(([k, v]) => `<button type="button" data-v="${k}" class="${k === cur ? "on" : ""}">${v}</button>`).join("")}</div>`;
 function bindSegs(obj) { document.querySelectorAll("[data-seg]").forEach(s => s.onclick = e => { const b = e.target.closest("button"); if (!b) return; s.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); obj[s.dataset.seg] = b.dataset.v; }); }
+/* Tür alanı: seçili tür bir düğmede, dokununca liste açılır, seçince kapanır */
+const spField = cur => `<button type="button" class="spbtn" id="spbtn"></button><div id="spbox" hidden style="margin-top:8px">${spPicker(cur)}</div>`;
+function bindSpField(f, onPick) {
+  const label = () => { const sp = SPM[f.sp]; $("#spbtn").innerHTML = sp ? `<span class="grow"><b>${esc(sp.tr)}</b><span>${esc(sp.lat)}</span></span>` : `<span class="grow"><b>Tür seç</b><span>Listeyi açmak için dokun</span></span>`; };
+  const toggle = open => { $("#spbox").hidden = !open; $("#spbtn").classList.toggle("open", open); if (open) { $("#sps").value = ""; $("#sps").dispatchEvent(new Event("input")); $("#spl .on")?.scrollIntoView({ block: "nearest" }); } };
+  label(); $("#spbtn").onclick = () => toggle($("#spbox").hidden);
+  bindPicker(sp => { f.sp = sp; $("#spbtn").classList.remove("need"); label(); toggle(false); onPick && onPick(sp); });
+  return toggle;
+}
 function editTree(id, presetSp) {
   const t0 = id ? tree(id) : null; const f = t0 ? { ...t0 } : newTree(presetSp || "trident", ""); if (!t0) { f.name = ""; if (!presetSp) f.sp = null; }
   sheet(`${sh(t0 ? "Ağacı düzenle" : "Yeni ağaç")}
     <label class="f" for="tn">Adı</label><input type="text" id="tn" maxlength="40" value="${esc(f.name)}" placeholder="Örn. Trident, Büyük ardıç">
-    <label class="f">Tür</label><button type="button" class="spbtn" id="spbtn"></button><div id="spbox" hidden style="margin-top:8px">${spPicker(f.sp)}</div>
+    <label class="f">Tür</label>${spField(f.sp)}
     <label class="f">Nerede duruyor?</label>${segH("place", { out: "Dışarıda", balcony: "Balkon", in: "İçeride" }, f.place)}
     <p class="tiny muted" id="plw" style="margin:6px 2px 0"></p>
     <label class="f">Saksı</label>${segH("pot", { s: "Küçük", m: "Orta", l: "Büyük" }, f.pot)}
@@ -613,11 +631,9 @@ function editTree(id, presetSp) {
     <label class="f" for="tr">Son saksı değişimi</label><input type="month" id="tr" value="${esc((f.repot || "").slice(0, 7))}">
     <label class="f" for="tno">Notlar</label><textarea id="tno" placeholder="Nereden aldın, hedeflediğin stil…">${esc(f.notes)}</textarea>
     <div class="btns" style="margin-top:16px"><button class="btn pri" id="tsv">Kaydet</button>${t0 ? `<button class="btn warn" id="tdel">Sil</button>` : ""}</div>`);
-  const spLabel = () => { const sp = SPM[f.sp]; $("#spbtn").innerHTML = sp ? `<span class="grow"><b>${esc(sp.tr)}</b><span>${esc(sp.lat)}</span></span>` : `<span class="grow"><b>Tür seç</b><span>Listeyi açmak için dokun</span></span>`; };
-  const toggleSp = open => { $("#spbox").hidden = !open; $("#spbtn").classList.toggle("open", open); if (open) { $("#sps").value = ""; $("#sps").dispatchEvent(new Event("input")); $("#spl .on")?.scrollIntoView({ block: "nearest" }); } };
-  spLabel(); $("#spbtn").onclick = () => toggleSp($("#spbox").hidden);
+  const toggleSp = bindSpField(f, sp => { if (!t0 && !$("#tn").value) $("#tn").placeholder = spS(SPM[sp]); plw(); });
   const plw = () => { const sp = SPM[f.sp]; if (!sp) { $("#plw").textContent = ""; return; } $("#plw").textContent = sp.place === "out" && f.place === "in" ? "Bu tür dışarıda yaşar; içeride zamanla zayıflar ve ölür." : sp.place === "in" && f.place !== "in" ? `Tropikal: geceler ${T(sp.minC)}°C altına inince içeri al.` : f.place === "balcony" ? "Üstü kapalı balkonlar çoğu zaman az ışık alır." : ""; };
-  bindPicker(sp => { f.sp = sp; $("#spbtn").classList.remove("need"); if (!t0 && !$("#tn").value) $("#tn").placeholder = spS(SPM[sp]); spLabel(); toggleSp(false); plw(); }); bindSegs(f); $("[data-seg=place]").addEventListener("click", plw); plw();
+  bindSegs(f); $("[data-seg=place]").addEventListener("click", plw); plw();
   $("#tsv").onclick = () => { if (!SPM[f.sp]) { $("#spbtn").classList.add("need"); toggleSp(true); return toast("Önce türü seç"); } f.name = $("#tn").value.trim() || SPM[f.sp].tr.split(" (")[0]; f.acq = $("#ta").value; const r = $("#tr").value; f.repot = r ? r + "-15" : ""; f.notes = $("#tno").value;
     if (t0) Object.assign(t0, f); else st.trees.push(f); save(); closeSheet(); toast("Kaydedildi"); if (t0) route(); else location.hash = "#agac-" + f.id; };
   if ($("#tdel")) $("#tdel").onclick = () => askConfirm(`<b>${esc(t0.name)}</b> ve tüm kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.trees = st.trees.filter(x => x.id !== t0.id); save(); for (const p of await IDB.byTree(t0.id)) await IDB.del(p.id); location.hash = "#agaclar"; });
@@ -760,7 +776,7 @@ function sitterNote() {
   $("#sgo").onclick = () => { const a = $("#s1").value, b = $("#s2").value, d = st.weather?.d; let hot = [], cold = [];
     if (d) d.time.forEach((x, i) => { if (x >= a && x <= b) { if (d.temperature_2m_max[i] >= 30) hot.push(`${fmtD(x)} (${Math.round(d.temperature_2m_max[i])}°)`); cold.push([x, d.temperature_2m_min[i]]); } });
     const lines = st.trees.map(t => { const sp = SPM[t.sp]; const c = cold.filter(([, m]) => m < sp.minC && t.place !== "in").map(([x, m]) => `${fmtD(x)} ${T(m)}°`);
-      return `• ${t.name} (${sp.tr.split(" (")[0]}) — ${PLACE[t.place].toLowerCase()}
+      return `• ${t.name} (${sp.tr.split(" (")[0]}) — ${PLACE[t.place].toLocaleLowerCase("tr")}
   ${sp.thirst === 3 ? "Kurumaya hiç gelemez; sıcak günlerde iki kez bak." : sp.thirst === 1 ? "Biraz kuruya yakın sever; ıslakken tekrar sulama." : "Toprak kuruyunca sula."}${sp.place === "out" ? " Dışarıda kalsın, içeri alma." : ""}${c.length ? `\n  Don bekleniyor: ${c.join(", ")} — saksıyı rüzgârsız köşeye al, ısıtılan odaya alma.` : ""}`; }).join("\n\n");
     const txt = `Bonsai bakım notu (${fmtD(a)} – ${fmtD(b)})
 
@@ -770,10 +786,165 @@ Her gün, tercihen sabah:
 3. Yağmur yağsa bile kontrol et: yağmur çoğu zaman sadece üstü ıslatır.
 4. Yapraklara su püskürtmek sulama yerine geçmez.
 ${hot.length ? `\nSıcak günler: ${hot.join(", ")} — sabah ve öğleden sonra iki kez kontrol et.\n` : ""}
-${lines}
+${lines}${(st.cuttings || []).filter(c => cAlive(c) > 0).length ? "\n\nÇELİKLER (ağaçlardan daha hassas):\n" + st.cuttings.filter(c => cAlive(c) > 0).map(c => `• ${cName(c)} — ${cAlive(c)} adet, ${PLACE[c.place].toLocaleLowerCase("tr")}
+  ${SPM[c.sp]?.thirst === 1 ? "Sukulent: haftada bir toprağa bak; sadece tamamen kuruyunca sula, saksının dibinde su bırakma. Fazla su çürütür." : "Toprak hep hafif nemli kalsın, asla kurumasın ama su içinde de durmasın."}${SPM[c.sp]?.thirst === 1 ? "" : c.dome ? " Kubbe/poşet altında: 2–3 günde bir bak, iki üç günde bir birkaç dakika havalandır, doğrudan güneşe koyma." : " Her gün bak."} Çekiştirerek köke bakma.`).join("\n\n") : ""}
 
 Bir şey ters giderse fotoğraf çekip bana yaz.`;
     copyBox("Bakıcı notu", txt); };
+}
+
+/* ---------- ÇELİKLER ---------- */
+// Yaklaşık köklenme süresi (hafta). Kaynaklarda aralık geniştir; tür, mevsim ve yönteme göre değişir.
+const ROOTW = { trident: [3, 6], jmaple: [4, 8], fieldmaple: [4, 8], chelm: [3, 6], fieldelm: [3, 6], zelkova: [4, 8], beech: [8, 16], hornbeam: [4, 8], khornbeam: [4, 8], larch: [6, 12], ginkgo: [6, 10], taxodium: [4, 8], oak: [8, 16], hawthorn: [6, 12], crabapple: [6, 10], mume: [6, 10], wisteria: [4, 8], chaenomeles: [4, 8], cotoneaster: [4, 8], satsuki: [4, 8], lagerstroemia: [3, 6], olive: [6, 10], pomegranate: [4, 8], myrtle: [6, 10], pistacia: [8, 12], boxwood: [8, 12], privet: [3, 6], jbp: [12, 24], jwp: [12, 24], scots: [12, 24], mugo: [12, 24], juniper: [8, 16], needlejuniper: [8, 16], yew: [8, 16], hinoki: [8, 16], cryptomeria: [6, 12], cedar: [12, 24], ficus: [2, 4], carmona: [4, 8], serissa: [3, 6], portulacaria: [2, 4], jade: [2, 4], schefflera: [3, 6], brt: [4, 8], bougainvillea: [4, 8], sageretia: [4, 8], pyracantha: [4, 8], pyracantha_ang: [4, 8] };
+const CTYPE = { soft: "Yumuşak", semi: "Yarı odunsu", hard: "Odunsu" };
+const CLT = { water: ["Sulandı / nemlendirildi", "drop"], check: ["Kontrol, gerek yoktu", "check"], air: ["Kubbe havalandırıldı", "wind"], domeoff: ["Kubbe kaldırıldı", "sun"], roots: ["Kök görüldü", "leaf"], sprout: ["Yeni sürgün", "leaf"], loss: ["Kayıp", "x"], potup: ["Saksıya alındı", "pot"], note: ["Not", "note"] };
+const cut = id => (st.cuttings || []).find(c => c.id === id);
+const cAlive = c => Math.max(0, (c.count || 0) - (c.dead || 0));
+const cName = c => c.name || `${spS(SPM[c.sp])} çeliği`;
+const cMin = sp => sp.group === "tro" ? sp.minC : Math.max(sp.minC, 0);
+function newCutting() { return { id: uid(), name: "", sp: null, src: "", count: 1, rooted: 0, dead: 0, d: today(), type: "semi", hormone: "", medium: "", container: "", place: "in", dome: true, heat: false, notes: "", logs: [] }; }
+function cMoist(c) {
+  const L = (c.logs || []).filter(l => l.type === "water" || l.type === "check").sort((a, b) => a.ts - b.ts).pop();
+  const sp = SPM[c.sp], dry = sp && sp.thirst === 1 && !c.dome, mx = wd("temperature_2m_max", today());
+  let gap = c.dome ? 3 : 1;
+  if (dry) gap = c.rooted ? (dormant(sp, curMonth()) || [11, 12, 1, 2].includes(curMonth()) ? 14 : 7) : 4;
+  else if (c.place !== "in" && mx != null && mx >= 28) gap = c.dome ? 1 : .5;
+  if (!L) return { state: "unknown", gap, dry };
+  const days = (Date.now() - (L.ts || parseD(L.d).getTime())) / 864e5, r = days / gap;
+  return { state: r < .6 ? "ok" : r < 1 ? "check" : "due", gap, last: L, days, dry };
+}
+function cStage(c) {
+  const w = daysBetween(c.d, today()) / 7, [a, b] = ROOTW[c.sp] || [4, 12];
+  if (c.rooted >= cAlive(c) && cAlive(c) > 0) return { k: "done", w, a, b, t: "Hepsi kök saldı" };
+  if (w < a) return { k: "wait", w, a, b, t: `Köklenme genelde ${nw(`${a}–${b}. haftada`)}` };
+  if (w <= b) return { k: "window", w, a, b, t: "Köklenme penceresinde" };
+  return { k: "late", w, a, b, t: "Beklenen süre geçti" };
+}
+function cutTasks(c) {
+  const sp = SPM[c.sp]; if (!sp) return []; const L = [], st0 = cStage(c), add = (s, i, h, p) => L.push({ s, i, h, p });
+  if (st0.k === "wait") add("info", "leaf", "Sabır", "Köke bakmak için çekiştirme; kökler kopar. Yeni yaprak çıkması tek başına kök saldığını göstermez, çeliğin içindeki depodan da çıkabilir.");
+  if (st0.k === "window") add("do", "leaf", "Kök belirtisi ara", "Saksının altındaki deliklerden kök görünüyor mu bak; şeffaf kaptaysan yandan bak. Hafifçe dokunduğunda direnç hissediliyorsa kök tutmuş olabilir.");
+  if (st0.k === "late" && !c.rooted) add("do", "leaf", "Ayıklama zamanı", "Kararmış, yumuşamış ya da tamamen kurumuş çelikleri çıkar ki küf diğerlerine geçmesin. Yeşil ve sert kalanlara biraz daha zaman ver; bazı türler beklenenden yavaş kök salar.");
+  if (c.dome) { const la = (c.logs || []).filter(l => l.type === "air" || l.type === "domeoff").sort((a, b) => a.ts - b.ts).pop(); const n = la ? daysBetween(la.d, today()) : daysBetween(c.d, today());
+    if (n >= 3) add("do", "wind", "Kubbeyi havalandır", `${la ? "Son havalandırma " + ago(la.d) : "Henüz havalandırma kaydı yok"}. Birkaç dakika açmak küf ve çürümeyi önler.`);
+    if (c.rooted > 0) add("info", "sun", "Kubbeyi kademeli aç", "Kök salanlarda kubbeyi önce günde birkaç saat, bir hafta içinde tamamen aç. Birden açmak yaprakları soldurur."); }
+  if (c.rooted > 0) add("info", "pot", "Saksıya alma", "Kökler kabı doldurana ve yeni sürgün düzenli gelene kadar bekle; sonra kendi küçük saksısına al. Saksıya aldığında Durum kartındaki 'Ağaca çevir' ile ağaç listesine taşıyabilirsin.");
+  if (!c.rooted) add("info", "feed", "Gübre yok", "Kök salmadan gübre verme; köksüz çelik besini alamaz, tuz çürümeyi hızlandırır.");
+  if (sp.thirst === 1) { add("do", "drop", "Fazla sulama ana risk", `Toprak tamamen kuruyunca (parmakla birkaç cm) iyice sula, fazla su aksın; iç saksının dibinde biriken suyu mutlaka dök.${c.rooted ? " Kışın bu genelde 2–3 haftada bir demek." : ""}`);
+    if (c.rooted && [11, 12, 1, 2].includes(curMonth())) add("info", "feed", "Kışın gübre yok", "Baharda büyüme başlayınca ayda bir, yarı dozda sukulent gübresine başla."); }
+  return L;
+}
+function cutAlerts() {
+  const out = [], d = st.weather?.d; if (!d) return out; const i0 = d.time.indexOf(today()); if (i0 < 0) return out;
+  for (const c of st.cuttings || []) { const sp = SPM[c.sp]; if (!sp || !cAlive(c) || c.place === "in") continue;
+    for (let i = i0; i < Math.min(d.time.length, i0 + 7); i++) { const mn = d.temperature_2m_min[i]; if (mn != null && mn < cMin(sp)) { out.push({ c: "frost", i: "snow", h: `${esc(cName(c))}: ${i === i0 ? "bu gece" : DAYS[parseD(d.time[i]).getDay()] + " gecesi"} ${T(mn)}°C`, p: `Kök salmamış çelik dona ağaçtan çok daha hassastır; ${T(cMin(sp))}°C altında korumaya al. Donmayan, aydınlık bir yere taşı.` }); break; } }
+    const mx = d.temperature_2m_max[i0]; if (c.dome && mx != null && mx >= 28) out.push({ c: "sun", i: "sun", h: `${esc(cName(c))}: kubbe altında sıcak`, p: `Bugün ${T(mx)}°C. Kubbe altı güneşte çok hızlı ısınır ve çelikleri pişirir; doğrudan güneşten çek, havalandır.` }); }
+  return out;
+}
+function cutRow(c, link) {
+  const sp = SPM[c.sp], m = cMoist(c), g = cStage(c), pct = Math.min(100, Math.round(g.w / g.b * 100));
+  const mt = m.dry ? (m.state === "unknown" ? "Sulama kaydı yok: toprak tamamen kuruysa sula" : m.state === "due" ? "Toprağa bak: tamamen kuruysa sula" : m.state === "check" ? "Yakında toprağa bak" : `Son kontrol ${ago(m.last.d)}`) : m.state === "unknown" ? "Nem kaydı yok: bak ve kaydet" : m.state === "due" ? "Nemine bakma zamanı" : m.state === "check" ? "Yakında nemine bak" : `Nem kontrolü ${ago(m.last.d)}`;
+  return `<div class="wt"><a class="av" href="#celik-${c.id}" data-cover="${c.id}">${CPH}</a><div class="grow"><div class="row" style="align-items:baseline"><a class="nm grow" href="#celik-${c.id}" style="color:inherit;text-decoration:none">${esc(cName(c))}</a><span class="tiny muted" style="text-align:right">${nw(`${cAlive(c)} adet`)}${c.rooted ? " · " + nw(`${c.rooted} köklü`) : ""}${c.dome ? "<br>" + nw("kubbe altında") : ""}</span></div>
+    <div class="meter"><i style="width:${Math.max(4, pct)}%;background:${g.k === "late" ? "var(--clay)" : g.k === "window" ? "var(--sun)" : "var(--moss)"}"></i></div>
+    <div class="st">${nw(`${Math.floor(g.w)}. hafta`)} · ${g.t}<br><span style="color:${m.state === "due" ? "var(--clay)" : "inherit"}">${mt}</span></div>
+    <div class="wbtns"><button class="btn pri" data-cw="${c.id}">${ic("drop")}Suladım</button><button class="btn" data-cc="${c.id}">${ic("check")}Gerek yoktu</button></div></div></div>`;
+}
+function cAddLog(c, o) { c.logs = c.logs || []; const d = o.d || today(); c.logs.push({ id: uid(), d, ts: d === today() ? Date.now() : parseD(d).getTime() + 12 * 3600e3, type: o.type, note: o.note || "" });
+  if (o.type === "roots") c.rooted = Math.min(cAlive(c), (c.rooted || 0) + (o.n || 1));
+  if (o.type === "loss") { c.dead = Math.min(c.count, (c.dead || 0) + (o.n || 1)); c.rooted = Math.min(c.rooted || 0, cAlive(c)); }
+  if (o.type === "domeoff") c.dome = false;
+  save(); }
+function snapCut(c) { const snap = JSON.stringify(c); return () => { const i = st.cuttings.findIndex(x => x.id === c.id); if (i >= 0) { st.cuttings[i] = JSON.parse(snap); save(); } }; }
+function bindCutRows() {
+  document.querySelectorAll("[data-cw]").forEach(b => b.onclick = () => { const c = cut(b.dataset.cw), u = snapCut(c); cAddLog(c, { type: "water" }); toast(`${cName(c)}: sulandı`, u); route(); });
+  document.querySelectorAll("[data-cc]").forEach(b => b.onclick = () => { const c = cut(b.dataset.cc), u = snapCut(c); cAddLog(c, { type: "check" }); toast(`${cName(c)}: kontrol edildi`, u); route(); });
+}
+function editCutting(id, presetSp) {
+  st.cuttings = st.cuttings || []; const c0 = id ? cut(id) : null, f = c0 ? { ...c0 } : newCutting(); if (presetSp) f.sp = presetSp;
+  const srcOpts = `<option value="">Başka / bilinmiyor</option>${st.trees.map(t => `<option value="${t.id}" ${f.src === t.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}`;
+  sheet(`${sh(c0 ? "Çeliği düzenle" : "Yeni çelik")}
+    <label class="f">Tür</label>${spField(f.sp)}
+    <label class="f" for="cn">Adı (isteğe bağlı)</label><input type="text" id="cn" maxlength="40" value="${esc(f.name)}" placeholder="Boş bırakırsan: tür adı + çeliği">
+    <label class="f" for="csrc">Hangi ağaçtan?</label><select id="csrc">${srcOpts}</select>
+    <div class="row" style="gap:10px"><div class="grow"><label class="f" for="ccount">Kaç tane?</label><input type="text" inputmode="numeric" id="ccount" value="${f.count}"></div><div class="grow"><label class="f" for="cd">Alındığı tarih</label><input type="date" id="cd" value="${esc(f.d)}" max="${today()}"></div></div>
+    ${c0 ? `<div class="row" style="gap:10px"><div class="grow"><label class="f" for="crt">Kök salan</label><input type="text" inputmode="numeric" id="crt" value="${f.rooted || 0}"></div><div class="grow"><label class="f" for="cdd">Kayıp</label><input type="text" inputmode="numeric" id="cdd" value="${f.dead || 0}"></div></div>` : ""}
+    <label class="f">Çelik tipi</label>${segH("type", CTYPE, f.type)}
+    <label class="f">Nerede?</label>${segH("place", { in: "İçeride", balcony: "Balkon", out: "Dışarıda" }, f.place)}
+    <label class="f">Nem kubbesi / poşet</label>${segH("dome", { y: "Var", n: "Yok" }, f.dome ? "y" : "n")}
+    <label class="f">Isıtıcı mat</label>${segH("heat", { y: "Var", n: "Yok" }, f.heat ? "y" : "n")}
+    <label class="f" for="cmed">Ortam / toprak</label><input type="text" id="cmed" value="${esc(f.medium)}" placeholder="Örn. perlit + akadama">
+    <label class="f" for="chor">Köklendirme hormonu</label><input type="text" id="chor" value="${esc(f.hormone)}" placeholder="Örn. IBA toz, yok">
+    <label class="f" for="ccon">Kap</label><input type="text" id="ccon" value="${esc(f.container)}" placeholder="Örn. ortak tepsi, tek tek saksı">
+    <label class="f" for="cno">Notlar</label><textarea id="cno" placeholder="Planlar, kararlar">${esc(f.notes)}</textarea>
+    <div class="btns" style="margin-top:16px"><button class="btn pri" id="csv">Kaydet</button>${c0 ? `<button class="btn warn" id="cdel">Sil</button>` : ""}</div>`);
+  const seg = { type: f.type, place: f.place, dome: f.dome ? "y" : "n", heat: f.heat ? "y" : "n" }; bindSegs(seg);
+  const toggleSp = bindSpField(f);
+  $("#csv").onclick = () => { if (!SPM[f.sp]) { $("#spbtn").classList.add("need"); toggleSp(true); return toast("Önce türü seç"); }
+    const n = parseInt($("#ccount").value, 10); if (!(n > 0)) return toast("Adet en az 1 olmalı");
+    Object.assign(f, { name: $("#cn").value.trim(), src: $("#csrc").value, count: n, d: $("#cd").value || today(), type: seg.type, place: seg.place, dome: seg.dome === "y", heat: seg.heat === "y", medium: $("#cmed").value.trim(), hormone: $("#chor").value.trim(), container: $("#ccon").value.trim(), notes: $("#cno").value });
+    if ($("#crt")) { f.rooted = Math.max(0, parseInt($("#crt").value, 10) || 0); f.dead = Math.max(0, parseInt($("#cdd").value, 10) || 0); }
+    f.dead = Math.min(f.dead || 0, f.count); f.rooted = Math.min(f.rooted || 0, cAlive(f));
+    if (c0) Object.assign(c0, f); else st.cuttings.push(f); save(); closeSheet(); toast("Kaydedildi"); if (c0) route(); else location.hash = "#celik-" + f.id; };
+  if ($("#cdel")) $("#cdel").onclick = () => askConfirm(`<b>${esc(cName(c0))}</b> ve kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.cuttings = st.cuttings.filter(x => x.id !== c0.id); save(); for (const p of await IDB.byTree(c0.id)) await IDB.del(p.id); location.hash = "#agaclar"; });
+}
+function cutLogSheet(c, type = "roots") {
+  const o = { type };
+  sheet(`${sh("Kayıt ekle · " + esc(cName(c)))}<div class="chips">${Object.entries(CLT).map(([k, [n]]) => `<button class="chip ${k === type ? "on" : ""}" data-lt="${k}">${n}</button>`).join("")}</div>
+    <div id="cnw"><label class="f" for="cln">Kaç tane?</label><input type="text" inputmode="numeric" id="cln" value="1"></div>
+    <label class="f" for="cld">Tarih</label><input type="date" id="cld" value="${today()}" max="${today()}">
+    <label class="f" for="clt">Not</label><textarea id="clt"></textarea>
+    <div class="btns" style="margin-top:14px"><button class="btn pri" id="clsv">Kaydet</button></div>`);
+  const nshow = () => $("#cnw").hidden = !["roots", "loss"].includes(o.type); nshow();
+  document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; nshow(); });
+  $("#clsv").onclick = () => { const u = snapCut(c); cAddLog(c, { type: o.type, d: $("#cld").value || today(), note: $("#clt").value.trim(), n: Math.max(1, parseInt($("#cln").value, 10) || 1) }); closeSheet(); toast("Kaydedildi", u); route(); };
+}
+function editCutLog(c, id) {
+  const l = c.logs.find(x => x.id === id); if (!l) return; const o = { type: l.type };
+  sheet(`${sh("Kaydı düzenle")}<div class="chips">${Object.entries(CLT).map(([k, [n]]) => `<button class="chip ${k === l.type ? "on" : ""}" data-lt="${k}">${n}</button>`).join("")}</div>
+    <label class="f" for="ed">Tarih</label><input type="date" id="ed" value="${l.d}" max="${today()}">
+    <label class="f" for="en">Not</label><textarea id="en">${esc(l.note)}</textarea>
+    <p class="tiny muted">Kök ve kayıp sayılarını Durum kartındaki düzenle ile değiştirebilirsin.</p>
+    <div class="btns" style="margin-top:10px"><button class="btn pri" id="esv">Kaydet</button><button class="btn warn" id="edel">Sil</button></div>`);
+  document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; });
+  $("#esv").onclick = () => { const d = $("#ed").value || l.d; if (d !== l.d) { l.d = d; l.ts = d === today() ? Date.now() : parseD(d).getTime() + 12 * 3600e3; } l.type = o.type; l.note = $("#en").value.trim(); save(); closeSheet(); toast("Kayıt güncellendi"); route(); };
+  $("#edel").onclick = () => askConfirm("Bu kayıt silinsin mi?", "Sil", () => { const u = snapCut(c); c.logs = c.logs.filter(x => x.id !== id); save(); toast("Kayıt silindi", u); route(); });
+}
+function promote(c) {
+  const sp = SPM[c.sp];
+  askConfirm(`Kök salmış bir <b>${esc(cName(c))}</b> ağaç listesine taşınacak. Çelik grubundaki sayı bir azalacak.`, "Ağaca çevir", () => {
+    const t = newTree(c.sp, spS(sp) + " (çelikten)"); t.place = c.place === "in" && sp.place === "out" ? "out" : c.place; t.pot = "s"; t.acq = c.d;
+    t.notes = `${fmtD(c.d)} tarihinde alınan çelikten köklendi.${c.src && tree(c.src) ? " Ana ağaç: " + tree(c.src).name + "." : ""}`;
+    t.logs = [{ id: uid(), d: today(), ts: Date.now(), type: "note", note: "Çelikten ağaca geçti" }];
+    st.trees.push(t); c.count = Math.max(0, c.count - 1); c.rooted = Math.max(0, (c.rooted || 0) - 1); c.promoted = [...(c.promoted || []), t.id];
+    save(); location.hash = "#agac-" + t.id; toast("Ağaç eklendi"); });
+}
+async function viewCutting(id) {
+  const c = cut(id), app = $("#app"); if (!c) { location.hash = "#agaclar"; return; }
+  const sp = SPM[c.sp], photos = await IDB.byTree(id), last = photos[photos.length - 1], g = cStage(c), m = cMoist(c), tasks = cutTasks(c);
+  const items = [...(c.logs || []).filter(l => l.type !== "check").map(l => ({ ...l, kind: "log" })), ...photos.map(p => ({ ...p, kind: "photo" }))].sort((a, b) => b.ts - a.ts).slice(0, 80);
+  const src = c.src && tree(c.src);
+  let h = `<div class="top det"><a class="iconbtn" href="#agaclar" aria-label="Geri">${ic("back")}</a><div class="grow"><h1 style="font-size:28px">${esc(cName(c))}</h1><div class="sub"><a href="#tur-${sp.id}">${esc(sp.tr)}</a>${src ? ` · ${esc(src.name)} ağacından` : ""}</div></div><button class="iconbtn" id="ced" aria-label="Düzenle">${ic("edit")}</button></div>
+  <div class="hero">${last ? `<img alt="" src="${purl(last)}">` : CPH}</div>
+  <div class="btns" style="margin-bottom:12px"><button class="btn pri" data-cw="${c.id}">${ic("drop")}Suladım</button><button class="btn" id="ccam">${ic("cam")}Fotoğraf</button><button class="btn" id="clog">${ic("plus")}Kayıt</button></div>
+  <div class="card"><h2>Durum</h2><div class="meter" style="height:10px"><i style="width:${Math.max(4, Math.min(100, Math.round(g.w / g.b * 100)))}%;background:${g.k === "late" ? "var(--clay)" : g.k === "window" ? "var(--sun)" : "var(--moss)"}"></i></div>
+    <p class="small" style="margin:6px 0 12px">${nw(`${Math.floor(g.w)}. hafta`)} · ${g.t}. Bu tür için tipik köklenme ${nw(`${g.a}–${g.b} hafta`)} (yaklaşık; mevsime ve yönteme göre değişir).</p>
+    <dl class="kv"><dt>Adet</dt><dd>${nw(`${c.count} toplam`)} · ${nw(`${cAlive(c)} canlı`)} · ${nw(`${c.rooted || 0} köklü`)}${c.dead ? " · " + nw(`${c.dead} kayıp`) : ""}</dd>
+    <dt>Alındı</dt><dd>${fmtD(c.d)} (${ago(c.d)})</dd>${c.type ? `<dt>Tip</dt><dd>${CTYPE[c.type]}</dd>` : ""}
+    <dt>Yer</dt><dd>${PLACE[c.place]}${c.dome ? " · kubbe altında" : ""}${c.heat ? " · ısıtıcı mat" : ""}</dd>
+    <dt>Su</dt><dd>${m.state === "unknown" ? "Kayıt yok" : "Son kontrol " + ago(m.last.d)} · ${m.dry ? "toprak tamamen kuruyunca" : c.dome ? "2–3 günde bir bak" : "her gün bak"}</dd>
+    ${c.medium ? `<dt>Ortam</dt><dd>${esc(c.medium)}</dd>` : ""}${c.hormone ? `<dt>Hormon</dt><dd>${esc(c.hormone)}</dd>` : ""}${c.container ? `<dt>Kap</dt><dd>${esc(c.container)}</dd>` : ""}
+    <dt>Koruma</dt><dd>${c.place === "in" ? "İçeride" : T(cMin(sp)) + "°C altında"}</dd></dl>${c.notes ? `<p class="small muted" style="margin:10px 0 0;white-space:pre-wrap">${esc(c.notes)}</p>` : ""}
+    <div class="btns" style="margin-top:12px"><button class="btn" id="croot">Kök gördüm</button><button class="btn" id="closs">Kayıp</button>${c.rooted ? `<button class="btn pri" id="cprom">${ic("tree")}Ağaca çevir</button>` : ""}</div></div>`;
+  if (tasks.length) h += `<div class="sec">Şimdi</div><div class="card">${tasks.map(x => `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${x.h}</b><p>${x.p}</p></div></div>`).join("")}</div>`;
+  h += `<div class="sec">Fotoğraflar · ${photos.length}</div><div class="card">${photos.length ? `<div class="pgrid">${photos.slice().reverse().slice(0, 9).map(p => `<button data-ph="${p.id}"><img alt="" src="${purl(p)}"><span>${fmtD(p.d)}</span></button>`).join("")}</div>${photos.length > 1 ? `<div class="btns" style="margin-top:10px"><button class="btn" id="ccmp">Önce / sonra</button></div>` : ""}` : `<p class="small muted" style="margin:0">Haftada bir fotoğraf, köklenme ve yeni sürgünü izlemeyi kolaylaştırır.</p>`}</div>
+  <div class="sec">Geçmiş</div><div class="card tl">${items.length ? items.map(x => x.kind === "photo" ? `<div class="tli"><span class="d">${fmtD(x.d)}</span><img alt="" src="${purl(x)}"></div>` : `<div class="tli"><span class="d">${fmtD(x.d)}</span><div class="grow"><b class="small">${CLT[x.type]?.[0] || x.type}</b>${x.note ? `<div class="tiny muted">${esc(x.note)}</div>` : ""}</div><button class="x" data-cel="${x.id}" aria-label="Kaydı düzenle">${ic("edit")}</button></div>`).join("") : `<p class="small muted" style="margin:0">Henüz kayıt yok.</p>`}</div>`;
+  app.innerHTML = h; bindCutRows();
+  $("#ced").onclick = () => editCutting(id); $("#clog").onclick = () => cutLogSheet(c, "roots");
+  $("#croot").onclick = () => cutLogSheet(c, "roots"); $("#closs").onclick = () => cutLogSheet(c, "loss");
+  if ($("#cprom")) $("#cprom").onclick = () => promote(c);
+  $("#ccam").onclick = () => camera(c, last); if ($("#ccmp")) $("#ccmp").onclick = () => compare(photos);
+  document.querySelectorAll("[data-ph]").forEach(b => b.onclick = () => photoSheet(photos.find(p => p.id === b.dataset.ph), c));
+  document.querySelectorAll("[data-cel]").forEach(b => b.onclick = () => editCutLog(c, b.dataset.cel));
 }
 
 /* ---------- TAKVİM ---------- */
@@ -828,8 +999,8 @@ function viewSpecies(id) {
   <div class="card sp">${sec("Sulama", s.w)}${sec("Budama", s.p)}${sec("Yaprak alma", s.defol)}${sec("Tel", s.wi)}${sec("Saksı değişimi", s.r)}${sec("Gübre", s.f)}${sec("Kış ve yer", s.k)}
   ${s.m?.length ? `<h3>Sık yapılan hatalar</h3><ul>${s.m.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}${sec("Zararlı ve hastalık", s.z)}
   <h3>Kaynaklar</h3><ul>${s.src.map(k => SRC[k] ? `<li><a href="${SRC[k].u}" target="_blank" rel="noopener">${SRC[k].t}</a></li>` : "").join("")}</ul></div>
-  <button class="btn pri" id="sadd">${ic("plus")}Bu türden ağaç ekle</button>`;
-  $("#sadd").onclick = () => editTree(null, s.id);
+  <div class="btns"><button class="btn pri" id="sadd">${ic("plus")}Bu türden ağaç ekle</button><button class="btn" id="scadd">${ic("plus")}Bu türden çelik ekle</button></div>`;
+  $("#sadd").onclick = () => editTree(null, s.id); $("#scadd").onclick = () => editCutting(null, s.id);
 }
 
 /* ---------- AYARLAR ---------- */
@@ -856,7 +1027,14 @@ function viewSettings(app) {
   <div class="card"><h2>Yedek</h2><p class="small muted" style="margin:0 0 10px">Veriler bu cihazın tarayıcısında durur. Telefon değiştirmeden ya da Safari verilerini silmeden önce yedek al.</p>
     <label class="chk" style="margin-bottom:10px"><label><input type="checkbox" id="xph">Fotoğrafları da ekle</label></label>
     <div class="btns"><button class="btn" id="xout">Yedeği indir</button><label class="btn" style="position:relative">Yedekten yükle<input type="file" accept="application/json,.json" id="xin" style="position:absolute;inset:0;opacity:0"></label><button class="btn warn" id="xreset">Her şeyi sil</button></div></div>
+  <div class="card"><h2>Metinden ekle</h2><p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div></div>
   <div class="card"><h2>Kaynaklar</h2><ul class="small" style="margin:0;padding-left:18px">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${x.t}</a></li>`).join("")}<li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo hava ve iklim verisi</a></li></ul></div>`;
+  $("#madd").onclick = () => { let j; try { j = JSON.parse($("#mtxt").value.trim().replace(/^```\w*|```$/g, "")); } catch (e) { return toast("Metin okunamadı"); }
+    const fix = (o, base) => { const x = { ...base, ...o, id: o.id || uid() }; x.logs = (o.logs || []).map(l => ({ id: l.id || uid(), d: l.d, ts: l.ts || parseD(l.d).getTime() + 12 * 3600e3, type: l.type, note: l.note || "" })); return x; };
+    let nc = 0, nt = 0; st.cuttings = st.cuttings || [];
+    for (const c of j.cuttings || []) { if (!SPM[c.sp] || st.cuttings.some(x => x.id === c.id)) continue; st.cuttings.push(fix(c, newCutting())); nc++; }
+    for (const t of j.trees || []) { if (!SPM[t.sp] || st.trees.some(x => x.id === t.id)) continue; st.trees.push(fix(t, newTree(t.sp))); nt++; }
+    if (!nc && !nt) return toast("Eklenecek yeni kayıt yok"); save(); $("#mtxt").value = ""; toast(`${nc ? nc + " çelik grubu" : ""}${nc && nt ? ", " : ""}${nt ? nt + " ağaç" : ""} eklendi`); };
   $("#sloc").onclick = openLocation; $("#sref").onclick = async () => { await refresh(true); toast("Yenilendi"); };
   $("#sbud").onchange = e => { s.budOverride = e.target.value ? +e.target.value : null; save(); toast("Takvim güncellendi"); };
   $("#xout").onclick = async () => { const data = { ...st, weather: null }; if ($("#xph").checked) { data.photos = []; for (const p of await IDB.all()) data.photos.push({ id: p.id, tree: p.tree, d: p.d, ts: p.ts, data: await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(p.blob); }) }); }
