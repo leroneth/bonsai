@@ -664,15 +664,24 @@ function logSheet(id, type = "prune") {
   $("#lsv").onclick = () => { const d = $("#ld").value || today(), note = $("#ln").value.trim(); if (o.type === "water" || o.type === "check") { if (d === today()) logWater(t, o.type, note); else addLog(t, { type: o.type, d, note }); } else addLog(t, { type: o.type, d, note }); closeSheet(); toast("Kaydedildi"); route(); };
 }
 function batchLog() {
-  const o = { type: "feed" }; const sel = new Set();
-  sheet(`${sh("Toplu kayıt")}<label class="f">İş</label><div class="chips" style="flex-wrap:wrap">${Object.entries(LT).filter(([k]) => !["wire", "unwire", "wirecheck"].includes(k)).map(([k, [l]]) => `<button class="chip ${k === o.type ? "on" : ""}" data-lt="${k}">${l}</button>`).join("")}</div>
-    <label class="f">Ağaçlar</label><div class="chk">${st.trees.map(t => `<label><input type="checkbox" value="${t.id}">${esc(t.name)}</label>`).join("")}</div>
+  const o = { type: "water" }, CUTOK = ["water", "check", "note"], cs = (st.cuttings || []).filter(c => cAlive(c) > 0);
+  const all = () => [...document.querySelectorAll(".chk input:not(:disabled)")];
+  sheet(`${sh("Toplu kayıt")}<label class="f">İş</label><div class="chips">${Object.entries(LT).filter(([k]) => !["wire", "unwire", "wirecheck"].includes(k)).map(([k, [l]]) => `<button class="chip ${k === o.type ? "on" : ""}" data-lt="${k}">${l}</button>`).join("")}</div>
+    <div class="row" style="margin-top:14px"><label class="f grow" style="margin:0">Ağaçlar${cs.length ? " ve çelikler" : ""}</label><button type="button" class="btn ghost" id="ball" style="min-height:36px">Hepsini seç</button></div>
+    <div class="chk" style="margin-top:8px">${st.trees.map(t => `<label><input type="checkbox" value="t:${t.id}">${esc(t.name)}</label>`).join("")}${cs.map(c => `<label class="bc"><input type="checkbox" value="c:${c.id}">${esc(cName(c))}</label>`).join("")}</div>
+    ${cs.length ? `<p class="tiny muted" id="bcn" style="margin:8px 2px 0" hidden>Çelikler için sadece sulama, kontrol ve not toplu girilebilir.</p>` : ""}
     <label class="f" for="bd">Tarih</label><input type="date" id="bd" value="${today()}" max="${today()}"><label class="f" for="bn">Not</label><input type="text" id="bn" placeholder="Örn. sıvı gübre, yarı doz">
     <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="bsv">Kaydet</button></div>`);
-  document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; });
-  $("#bsv").onclick = () => { document.querySelectorAll(".chk input:checked").forEach(c => sel.add(c.value)); if (!sel.size) return toast("En az bir ağaç seç");
-    const d = $("#bd").value || today(), note = $("#bn").value; sel.forEach(id => { const t = tree(id); if ((o.type === "water" || o.type === "check") && d === today()) logWater(t, o.type, note); else addLog(t, { type: o.type, d, note }); });
-    closeSheet(); toast(`${sel.size} ağaca kaydedildi`); route(); };
+  const sync = () => { const ok = CUTOK.includes(o.type); document.querySelectorAll(".bc input").forEach(x => { x.disabled = !ok; if (!ok) x.checked = false; }); document.querySelectorAll(".bc").forEach(l => l.style.opacity = ""); document.querySelectorAll(".bc").forEach(l => l.hidden = !ok); if ($("#bcn")) $("#bcn").hidden = ok; };
+  document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; sync(); });
+  $("#ball").onclick = () => { const on = !all().every(x => x.checked); all().forEach(x => x.checked = on); $("#ball").textContent = on ? "Seçimi kaldır" : "Hepsini seç"; };
+  sync();
+  $("#bsv").onclick = () => { const sel = all().filter(x => x.checked).map(x => x.value); if (!sel.length) return toast("En az birini seç");
+    const d = $("#bd").value || today(), note = $("#bn").value; let nt = 0, nc = 0;
+    for (const v of sel) { const [k, id] = v.split(":");
+      if (k === "t") { const t = tree(id); if (!t) continue; if ((o.type === "water" || o.type === "check") && d === today()) logWater(t, o.type, note); else addLog(t, { type: o.type, d, note }); nt++; }
+      else { const c = cut(id); if (!c) continue; cAddLog(c, { type: o.type, d, note }); nc++; } }
+    closeSheet(); toast([nt ? `${nt} ağaç` : "", nc ? `${nc} çelik grubu` : ""].filter(Boolean).join(", ") + " kaydedildi"); route(); };
 }
 
 /* ---------- AĞAÇ DETAY ---------- */
