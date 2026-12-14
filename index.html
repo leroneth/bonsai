@@ -602,7 +602,7 @@ function viewTrees(app) {
   let h = `<div class="top"><div><h1>Ağaçlar</h1><div class="sub">${st.trees.length} ağaç</div></div><button class="iconbtn" id="add" aria-label="Ağaç ekle">${ic("plus")}</button></div>`;
   if (!st.trees.length) h += `<div class="card"><p style="margin:0 0 12px">Henüz ağaç yok.</p><button class="btn pri" id="add2">${ic("plus")}İlk ağacını ekle</button></div>`;
   else h += `<div class="tgrid">${st.trees.map(t => { const sp = SPM[t.sp]; const ws = waterStatus(t);
-    const tag = ws.state === "dry" ? `<span class="tag clay">kontrol et</span>` : ws.state === "check" ? `<span class="tag">yakında</span>` : "";
+    const tag = ws.state === "dry" ? `<span class="tag clay">kurumuş olabilir</span>` : ws.state === "check" ? `<span class="tag">kuruyor</span>` : "";
     return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div><div class="tx"><b>${esc(t.name)}</b><span>${subName(t) ? esc(subName(t)) : `<i>${esc(sp.lat.split(" /")[0])}</i>`}</span> ${tag}</div></a>`; }).join("")}</div>
 `;
   const cs = st.cuttings || [];
