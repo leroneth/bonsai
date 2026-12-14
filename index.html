@@ -310,7 +310,7 @@ const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none"
 /* ---------- durum ---------- */
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {} return { v: 1, settings: {}, trees: [], weather: null }; }
 let st = load();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { toast("Kaydedilemedi: depolama dolu olabilir"); } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { toast("Kaydedilemedi: depolama dolu olabilir"); } if (typeof pushSyncSoon === "function") pushSyncSoon(); }
 let toastT;
 function toast(m, undo) { const t = $("#toast"); t.innerHTML = `<span></span>${undo ? "<button type=button>Geri al</button>" : ""}`; t.firstChild.textContent = m;
   if (undo) t.querySelector("button").onclick = () => { undo(); t.classList.remove("on"); route(); };
@@ -348,9 +348,9 @@ async function fetchWeather(force) {
   const s = st.settings; if (s.lat == null) return;
   const age = st.weather ? Date.now() - st.weather.at : -1;
   if (!force && st.weather && st.weather.lat === s.lat && age >= 0 && age < 3600e3 && st.weather.d?.time?.includes(today())) return;
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,et0_fao_evapotranspiration&current=temperature_2m,wind_speed_10m,precipitation&past_days=14&forecast_days=7&timezone=auto`;
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,et0_fao_evapotranspiration&hourly=temperature_2m&current=temperature_2m,wind_speed_10m,precipitation&past_days=14&forecast_days=7&timezone=auto`;
   const r = await fetch(u); if (!r.ok) throw new Error("hava " + r.status);
-  const j = await r.json(); st.weather = { at: Date.now(), lat: s.lat, d: j.daily, cur: j.current }; save();
+  const j = await r.json(); st.weather = { at: Date.now(), lat: s.lat, d: j.daily, h: j.hourly, cur: j.current }; save();
 }
 async function fetchClimate(force) {
   const s = st.settings; if (s.lat == null) return;
@@ -390,6 +390,17 @@ const lastLog = (t, type) => { const l = (t.logs || []).filter(x => x.type === t
 function factor(t, sp, ds) {
   let f = { s: 1.35, m: 1, l: .75 }[t.pot || "m"]; f *= { inorganic: 1, mixed: .9, organic: .8 }[t.soil || "inorganic"]; f *= { 1: .8, 2: 1, 3: 1.2 }[sp.thirst];
   const m = +ds.slice(5, 7); if (dormant(sp, m)) f *= sp.group === "con" || sp.group === "med" || sp.group === "evg" ? .8 : .6; return f;
+}
+/* Önümüzdeki geceler: "bu gece" saatlik veriden (şimdiden yarın 10:00'a), sonrakiler günlük en düşükten.
+   Bir günün en düşüğü çoğunlukla o günün sabahına karşı olur; o yüzden önceki günün gecesi olarak adlandırılır. */
+function nights() {
+  const d = st.weather?.d, h = st.weather?.h; if (!d) return []; const i0 = d.time.indexOf(today()); if (i0 < 0) return [];
+  const out = []; const now = new Date(), nowK = `${today()}T${pad(now.getHours())}`, endK = d.time[i0 + 1] ? d.time[i0 + 1] + "T10" : null;
+  let tn = null; if (h && endK) { const v = h.time.map((t, i) => [t.slice(0, 13), h.temperature_2m[i]]).filter(([t, x]) => t >= nowK && t <= endK && x != null).map(([, x]) => x); if (v.length) tn = Math.min(...v); }
+  if (tn == null && d.temperature_2m_min[i0 + 1] != null) tn = d.temperature_2m_min[i0 + 1];
+  if (tn != null) out.push({ i: i0, label: "Bu gece", v: tn });
+  for (let i = i0 + 2; i < Math.min(d.time.length, i0 + 7); i++) out.push({ i: i - 1, label: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"][parseD(d.time[i - 1]).getDay()] + " gecesi", v: d.temperature_2m_min[i] });
+  return out;
 }
 function wd(key, ds) { const d = st.weather?.d; if (!d) return null; const i = d.time.indexOf(ds); return i < 0 ? null : d[key][i]; }
 function demand(t, sp, ds) { if (t.place === "in") return 1.0 * factor(t, sp, ds); let e = wd("et0_fao_evapotranspiration", ds); if (e == null) return null; if (t.place === "balcony") e *= .75; return e * factor(t, sp, ds); }
@@ -447,8 +458,7 @@ function alerts() {
     if (t.place === "balcony" && sp.place !== "in" && !t.balconyOk) out.push({ c: "sun", i: "sun", h: `${esc(t.name)} balkonda`, p: "Üstü kapalı balkonlar çoğu zaman yeterince ışık almaz. Günde en az birkaç saat doğrudan güneş alıyorsa sorun yok.", k: "balc", t });
     if (!d) continue;
     const i0 = d.time.indexOf(td);
-    if (i0 >= 0 && t.place !== "in") for (let i = i0; i < Math.min(d.time.length, i0 + 7); i++) { const mn = d.temperature_2m_min[i];
-      if (mn != null && mn < sp.minC) { frost.push({ t, sp, i, mn, when: i === i0 ? "Bu gece" : DAYS[parseD(d.time[i]).getDay()] + " gecesi" }); break; } } }
+    if (i0 >= 0 && t.place !== "in") for (const n of nights()) if (n.v != null && n.v < sp.minC) { frost.push({ t, sp, i: n.i, mn: n.v, when: n.label }); break; } }
   const fg = {}; frost.forEach(f => (fg[f.i] = fg[f.i] || []).push(f));
   Object.values(fg).forEach(g => { const tro = g.filter(f => f.sp.group === "tro"), tem = g.filter(f => f.sp.group !== "tro");
     const names = a => a.map(f => `${esc(f.t.name)} (${T(f.sp.minC)}°C)`).join(", ");
@@ -837,7 +847,7 @@ function cutTasks(c) {
 function cutAlerts() {
   const out = [], d = st.weather?.d; if (!d) return out; const i0 = d.time.indexOf(today()); if (i0 < 0) return out;
   for (const c of st.cuttings || []) { const sp = SPM[c.sp]; if (!sp || !cAlive(c) || c.place === "in") continue;
-    for (let i = i0; i < Math.min(d.time.length, i0 + 7); i++) { const mn = d.temperature_2m_min[i]; if (mn != null && mn < cMin(sp)) { out.push({ c: "frost", i: "snow", h: `${esc(cName(c))}: ${i === i0 ? "bu gece" : DAYS[parseD(d.time[i]).getDay()] + " gecesi"} ${T(mn)}°C`, p: `Kök salmamış çelik dona ağaçtan çok daha hassastır; ${T(cMin(sp))}°C altında korumaya al. Donmayan, aydınlık bir yere taşı.` }); break; } }
+    for (const n of nights()) { const mn = n.v; if (mn != null && mn < cMin(sp)) { out.push({ c: "frost", i: "snow", h: `${esc(cName(c))}: ${n.label.toLocaleLowerCase("tr")} ${T(mn)}°C`, p: `Kök salmamış çelik dona ağaçtan çok daha hassastır; ${T(cMin(sp))}°C altında korumaya al. Donmayan, aydınlık bir yere taşı.` }); break; } }
     const mx = d.temperature_2m_max[i0]; if (c.dome && mx != null && mx >= 28) out.push({ c: "sun", i: "sun", h: `${esc(cName(c))}: kubbe altında sıcak`, p: `Bugün ${T(mx)}°C. Kubbe altı güneşte çok hızlı ısınır ve çelikleri pişirir; doğrudan güneşten çek, havalandır.` }); }
   return out;
 }
@@ -1023,12 +1033,14 @@ function viewSettings(app) {
     <div class="btns"><button class="btn" id="sloc">${ic("pin")}Konumu değiştir</button><button class="btn ghost" id="sref">Verileri yenile</button></div>
     <label class="f" for="sbud">Tomurcuk ayı</label><select id="sbud"><option value="">Otomatik</option>${MONL.map((m, i) => `<option value="${i + 1}" ${s.budOverride === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
     <p class="tiny muted">Ağaçlarının tomurcukları gerçekte hangi ay şişiyorsa onu seçersen bütün takvim ona göre kayar.</p></div>
+  <div class="card" id="pcard"></div>
   <div class="card"><h2>Su tahmini nasıl çalışıyor?</h2><p class="small" style="margin:0">Her gün için havadan buharlaşma (ET₀, mm) alınır; saksı boyu, toprak, türün susuzluğu ve mevsimle çarpılıp son sulamadan beri toplanır. "Suladım" dediğin anlardaki toplam, o ağacın kuruma eşiği olarak öğrenilir; "Gerek yoktu" dediğinde eşik yukarı kayar. Bu bir tahmin: amacı ne zaman kontrol edeceğini söylemek, parmak testinin yerini almak değil.</p></div>
   <div class="card"><h2>Yedek</h2><p class="small muted" style="margin:0 0 10px">Veriler bu cihazın tarayıcısında durur. Telefon değiştirmeden ya da Safari verilerini silmeden önce yedek al.</p>
     <label class="chk" style="margin-bottom:10px"><label><input type="checkbox" id="xph">Fotoğrafları da ekle</label></label>
     <div class="btns"><button class="btn" id="xout">Yedeği indir</button><label class="btn" style="position:relative">Yedekten yükle<input type="file" accept="application/json,.json" id="xin" style="position:absolute;inset:0;opacity:0"></label><button class="btn warn" id="xreset">Her şeyi sil</button></div></div>
   <div class="card"><h2>Metinden ekle</h2><p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div></div>
   <div class="card"><h2>Kaynaklar</h2><ul class="small" style="margin:0;padding-left:18px">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${x.t}</a></li>`).join("")}<li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo hava ve iklim verisi</a></li></ul></div>`;
+  drawPush();
   $("#madd").onclick = () => { let j; try { j = JSON.parse($("#mtxt").value.trim().replace(/^```\w*|```$/g, "")); } catch (e) { return toast("Metin okunamadı"); }
     const fix = (o, base) => { const x = { ...base, ...o, id: o.id || uid() }; x.logs = (o.logs || []).map(l => ({ id: l.id || uid(), d: l.d, ts: l.ts || parseD(l.d).getTime() + 12 * 3600e3, type: l.type, note: l.note || "" })); return x; };
     let nc = 0, nt = 0; st.cuttings = st.cuttings || [];
@@ -1048,10 +1060,69 @@ function viewSettings(app) {
 /* ---------- açılış ---------- */
 let wErr = false;
 async function refresh(force) {
+  if (!force) pushSyncSoon();
   if (st.settings.lat == null) { route(); return; }
   try { await fetchWeather(force); wErr = false; } catch (e) { wErr = true; }
   route();
   try { await fetchClimate(force); route(); } catch (e) {}
+}
+/* ---------- BİLDİRİMLER ----------
+   Uygulama ağaçların özetini kendi Cloudflare Worker'ına (bonsai-push) gönderir; sunucu saat başı havaya bakıp bildirim atar. */
+const PUSH_DEFAULT = "";
+const pset = () => (st.settings.push = st.settings.push || { on: false, server: PUSH_DEFAULT, morning: 9, evening: 19, water: true });
+const pServer = () => (pset().server || "").replace(/\/+$/, "");
+const pSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const pStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const u8 = b => { b = b.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; return Uint8Array.from(atob(b), c => c.charCodeAt(0)); };
+const MAPLE = ["trident", "jmaple", "beech", "satsuki", "hinoki"];
+function pushProfile() {
+  const p = pset(), items = [];
+  for (const t of st.trees) { const sp = SPM[t.sp]; if (!sp) continue;
+    const base = { s: 1.35, m: 1, l: .75 }[t.pot || "m"] * { inorganic: 1, mixed: .9, organic: .8 }[t.soil || "inorganic"] * { 1: .8, 2: 1, 3: 1.2 }[sp.thirst];
+    const dm = Array.from({ length: 12 }, (_, i) => dormant(sp, i + 1) ? (["con", "med", "evg"].includes(sp.group) ? .8 : .6) : 1);
+    const wires = (t.wires || []).filter(w => !w.off).map(w => addDays(w.chk || w.d, sp.wireDays)).sort();
+    items.push({ n: t.name, k: "t", place: t.place, min: sp.minC, f: +base.toFixed(3), dm, thr: +thr(t).toFixed(2), lw: lastLog(t, "water")?.ts || null, wd: wires[0] || null, maple: MAPLE.includes(t.sp) }); }
+  for (const c of st.cuttings || []) { const sp = SPM[c.sp]; if (!sp || !cAlive(c)) continue; const m = cMoist(c);
+    const from = m.last ? m.last.ts : parseD(c.d).getTime(); items.push({ n: cName(c), k: "c", place: c.place, min: cMin(sp), cd: dstr(new Date(from + m.gap * 864e5)), dome: !!c.dome }); }
+  return { lat: st.settings.lat, lon: st.settings.lon, hours: { morning: +p.morning, evening: +p.evening }, water: p.water !== false, items };
+}
+async function pPost(path, body) { const r = await fetch(pServer() + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; }
+async function pSub() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; } }
+let pTimer;
+function pushSyncSoon() { if (!pset().on || !pServer()) return; clearTimeout(pTimer); pTimer = setTimeout(pushSync, 2500); }
+async function pushSync() { const sub = await pSub(); if (!sub || st.settings.lat == null) return; try { await pPost("/sub", { sub: sub.toJSON(), profile: pushProfile() }); } catch (e) {} }
+async function pushOn() {
+  const p = pset(); if (!pServer()) return toast("Önce sunucu adresini gir");
+  if (!pSupported()) return toast(pIOS() && !pStandalone() ? "Önce ana ekrana ekle, oradan aç" : "Bu tarayıcı bildirim desteklemiyor");
+  if (st.settings.lat == null) return toast("Önce konumu seç");
+  const perm = await Notification.requestPermission(); if (perm !== "granted") { drawPush(); return toast("Bildirim izni verilmedi"); }
+  try { const reg = await navigator.serviceWorker.ready; let key = p.key;
+    if (!key) { key = (await (await fetch(pServer() + "/vapid")).json()).key; p.key = key; }
+    let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    await pPost("/sub", { sub: sub.toJSON(), profile: pushProfile() }); p.on = true; save(); toast("Bildirimler açıldı"); }
+  catch (e) { toast("Açılamadı: " + (e.message || "sunucuya ulaşılamadı")); }
+  drawPush();
+}
+async function pushOff() { const sub = await pSub(); if (sub) { try { await pPost("/unsub", { endpoint: sub.endpoint }); } catch (e) {} try { await sub.unsubscribe(); } catch (e) {} } pset().on = false; save(); toast("Bildirimler kapatıldı"); drawPush(); }
+function drawPush() {
+  const el = $("#pcard"); if (!el) return; const p = pset();
+  const hours = (a, b, v) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(h => `<option value="${h}" ${+v === h ? "selected" : ""}>${pad(h)}:00</option>`).join("");
+  const status = !pSupported() ? (pIOS() && !pStandalone() ? "iPhone'da bildirim için uygulamayı Safari'den ana ekrana ekleyip oradan açman gerekiyor." : "Bu tarayıcı bildirim desteklemiyor.") : !pServer() ? "Sunucu adresi girilmedi." : Notification.permission === "denied" ? "Bildirim izni kapalı. iPhone Ayarlar → Bildirimler → Bonsai'den açabilirsin." : p.on ? "Açık." : "Kapalı.";
+  el.innerHTML = `<h2>Bildirimler</h2><p class="small" style="margin:0 0 10px">Uygulama kapalıyken de haber verir: <b>akşam</b> o gece don bekleniyorsa hangi ağacı korumaya alacağını, ertesi gün sıcaksa; <b>sabah</b> kurumuş olabilecek ağaçları, tel ve çelik kontrollerini. Söylenecek bir şey yoksa bildirim gelmez.</p>
+    <p class="small" style="margin:0 0 12px"><b>Durum:</b> ${status}</p>
+    <label class="f" for="psrv">Sunucu adresi</label><input type="text" id="psrv" inputmode="url" autocomplete="off" placeholder="https://bonsai-push.….workers.dev" value="${esc(p.server || "")}">
+    <div class="row" style="gap:10px"><div class="grow"><label class="f" for="pmo">Sabah</label><select id="pmo">${hours(5, 12, p.morning)}</select></div><div class="grow"><label class="f" for="pev">Akşam</label><select id="pev">${hours(16, 23, p.evening)}</select></div></div>
+    <label class="f">Sulama hatırlatması</label>${segH("pw", { y: "Açık", n: "Kapalı" }, p.water !== false ? "y" : "n")}
+    ${p.on ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" id="ptest">Deneme bildirimi</button><button class="btn" id="pprev">Şimdi ne gelirdi?</button></div><div id="pout"></div><button class="btn ghost" id="poff" style="width:100%;margin-top:12px">Bildirimleri kapat</button>` : `<div class="btns" style="margin-top:14px"><button class="btn pri" id="pon">${ic("snow")}Bildirimleri aç</button></div>`}`;
+  const seg = { pw: p.water !== false ? "y" : "n" }; bindSegs(seg);
+  $("[data-seg=pw]").addEventListener("click", () => { p.water = seg.pw === "y"; save(); });
+  $("#psrv").onchange = async e => { p.server = e.target.value.trim(); p.key = null; save(); drawPush(); if (pServer()) { try { p.key = (await (await fetch(pServer() + "/vapid")).json()).key; save(); toast("Sunucu bulundu"); } catch (er) { toast("Sunucuya ulaşılamadı, adresi kontrol et"); } } };
+  $("#pmo").onchange = e => { p.morning = +e.target.value; save(); }; $("#pev").onchange = e => { p.evening = +e.target.value; save(); };
+  if ($("#pon")) $("#pon").onclick = pushOn; if ($("#poff")) $("#poff").onclick = pushOff;
+  if ($("#ptest")) $("#ptest").onclick = async () => { const sub = await pSub(); if (!sub) return toast("Abonelik bulunamadı; kapatıp yeniden aç"); try { const j = await pPost("/test", { endpoint: sub.endpoint }); toast(j.status < 300 ? "Gönderildi, birkaç saniye içinde gelir" : "Gönderilemedi (" + j.status + ")"); } catch (e) { toast("Sunucuya ulaşılamadı"); } };
+  if ($("#pprev")) $("#pprev").onclick = async () => { const sub = await pSub(); if (!sub) return; await pushSync(); try { const j = await pPost("/preview", { endpoint: sub.endpoint });
+    $("#pout").innerHTML = `<div class="task info" style="margin-top:12px"><div class="ti">${ic("sun")}</div><div><b>Sabah ${pad(p.morning)}:00</b><p>${j.morning ? esc(j.morning.body) : "Söylenecek bir şey yok, bildirim gelmez."}</p></div></div><div class="task info"><div class="ti">${ic("snow")}</div><div><b>Akşam ${pad(p.evening)}:00</b><p>${j.evening ? esc(j.evening.body) : "Söylenecek bir şey yok, bildirim gelmez."}</p></div></div>`; } catch (e) { toast("Sunucuya ulaşılamadı"); } };
 }
 route(); refresh(false);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
