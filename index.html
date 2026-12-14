@@ -30,6 +30,7 @@
 --r:20px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{scrollbar-width:none;overscroll-behavior-x:none;max-width:100%}
 html{overflow-x:hidden}body{overflow-x:clip}
 textarea{overflow-x:hidden}::-webkit-scrollbar{display:none}
@@ -69,6 +70,8 @@ a{color:var(--moss)}
 .btn.warn{background:var(--claybg);color:var(--clay)}
 .btn svg{width:18px;height:18px;flex:none}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns.eq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.btns.eq .btn{padding:0 10px;white-space:nowrap}
 .chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border-radius:999px;background:var(--card2);font-size:15px;line-height:1.2;border:0;font-weight:600;white-space:nowrap;-webkit-appearance:none;appearance:none}
 .chip.on{background:var(--moss);color:light-dark(#fff,#10160f)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -85,7 +88,7 @@ label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 :focus-visible{outline:2px solid var(--moss);outline-offset:2px}
 .seg{display:flex;background:var(--card2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;min-height:38px;border:0;border-radius:10px;background:transparent;font-size:14px;font-weight:600;color:var(--mute)}
-.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg button.on{background:light-dark(var(--card),#3a3e37);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 </style>
 <div class="app" id="app"><p class="muted">Yükleniyor…</p></div>
 
@@ -520,7 +523,7 @@ function sheet(html) { $("#sheet").innerHTML = html; $("#ov").classList.add("on"
 function closeSheet() { $("#ov").classList.remove("on"); document.body.style.overflow = ""; if (window._camStop) window._camStop(); if (window._tlStop) window._tlStop(); }
 $("#ov").addEventListener("click", e => { if (e.target.id === "ov" || e.target.closest("[data-close]")) closeSheet(); });
 const sh = (title) => `<div class="sh"><h3>${title}</h3><button class="iconbtn" data-close aria-label="Kapat">${ic("x")}</button></div>`;
-function askConfirm(text, yes, fn) { sheet(`${sh("Emin misin?")}<p>${text}</p><div class="btns"><button class="btn warn" id="cy">${yes}</button><button class="btn" data-close>Vazgeç</button></div>`); $("#cy").onclick = () => { closeSheet(); fn(); }; }
+function askConfirm(text, yes, fn) { sheet(`${sh("Emin misin?")}<p>${text}</p><div class="btns eq"><button class="btn warn" id="cy">${yes}</button><button class="btn" data-close>Vazgeç</button></div>`); $("#cy").onclick = () => { closeSheet(); fn(); }; }
 
 /* ---------- BUGÜN ---------- */
 function weekStrip() {
@@ -571,7 +574,7 @@ function viewToday(app) {
   h += `<div class="sec">Günün kuralı</div><div class="card rule"><b>${r.t}</b><p class="small muted" style="margin:4px 0 0">${r.d}</p></div>`;
   app.innerHTML = h; fillCovers(); bindToday(); bindCutRows();
 }
-function taskRow(x) { return `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
+function taskRow(x) { return `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns eq" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
 function bindToday() {
   document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const t = tree(b.dataset.w), u = snapUndo(t); logWater(t, "water"); toast(`${t.name}: sulandı`, u); route(); });
   document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const t = tree(b.dataset.c), u = snapUndo(t); logWater(t, "check"); toast(`${t.name}: kontrol edildi`, u); route(); });
@@ -584,8 +587,8 @@ function bindToday() {
 }
 function onboarding() {
   const s = st.settings; let h = `<div class="card"><h2>Hoş geldin</h2><p class="small muted" style="margin:0 0 12px">Bu uygulama her ağacın toprağının ne zaman kontrol edilmesi gerektiğini yaşadığın yerin havasına göre tahmin eder, don ve sıcak uyarısı verir, işleri türüne ve iklimine göre aylara yerleştirir.</p>`;
-  if (s.lat == null) h += `<div class="btns" style="margin-bottom:10px"><button class="btn pri" id="obcity">${ic("pin")}Konumu seç</button></div>`;
-  if (!st.trees.length) h += `<p class="small" style="margin:6px 0 8px"><b>Trident maple, pyracantha ve ardıcın</b> hazır:</p><div class="btns"><button class="btn ${s.lat == null ? "" : "pri"}" id="obadd">${ic("plus")}Üç ağacımı ekle</button><a class="btn ghost" href="#agaclar" style="text-decoration:none">Başka ağaç ekle</a></div>`;
+  if (s.lat == null) h += `<div class="btns eq" style="margin-bottom:10px"><button class="btn pri" id="obcity">${ic("pin")}Konumu seç</button></div>`;
+  if (!st.trees.length) h += `<p class="small" style="margin:6px 0 8px"><b>Trident maple, pyracantha ve ardıcın</b> hazır:</p><div class="btns eq"><button class="btn ${s.lat == null ? "" : "pri"}" id="obadd">${ic("plus")}Üç ağacımı ekle</button><a class="btn ghost" href="#agaclar" style="text-decoration:none">Başka ağaç ekle</a></div>`;
   return h + `</div>`;
 }
 
@@ -600,11 +603,11 @@ function viewTrees(app) {
   if (!st.trees.length) h += `<div class="card"><p style="margin:0 0 12px">Henüz ağaç yok.</p><button class="btn pri" id="add2">${ic("plus")}İlk ağacını ekle</button></div>`;
   else h += `<div class="tgrid">${st.trees.map(t => { const sp = SPM[t.sp]; const ws = waterStatus(t);
     const tag = ws.state === "dry" ? `<span class="tag clay">kontrol et</span>` : ws.state === "check" ? `<span class="tag">yakında</span>` : "";
-    return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(subName(t) || PLACE[t.place])}</span> ${tag}</div></a>`; }).join("")}</div>
+    return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div><div class="tx"><b>${esc(t.name)}</b><span>${subName(t) ? esc(subName(t)) : `<i>${esc(sp.lat.split(" /")[0])}</i>`}</span> ${tag}</div></a>`; }).join("")}</div>
 `;
   const cs = st.cuttings || [];
-  h += `<div class="sec row"><span class="grow">Çelikler${cs.length ? " · " + cs.reduce((a, c) => a + cAlive(c), 0) + " canlı" : ""}</span></div><div class="card">${cs.length ? cs.map(c => cutRow(c, true)).join("") : `<p class="small muted" style="margin:0 0 10px">Köklendirmeye çalıştığın çelikleri burada takip edebilirsin: köklenme süresi, nem kontrolü, kubbe ve don uyarıları.</p>`}<div class="btns" style="margin-top:${cs.length ? 12 : 0}px"><button class="btn" id="cadd">${ic("plus")}Çelik ekle</button></div></div>`;
-  if (st.trees.length) h += `<div class="sec">Toplu işlemler</div><div class="card"><div class="btns"><button class="btn" id="batch">${ic("note")}Toplu kayıt</button><button class="btn" id="sitter">${ic("share")}Bakıcı notu</button></div><p class="tiny muted" style="margin:10px 0 0">Toplu kayıt: aynı gün birden fazla ağaca yapılan işi tek seferde gir. Bakıcı notu: tatile giderken bırakılacak talimat (çelikler dahil).</p></div>`;
+  h += `<div class="sec row"><span class="grow">Çelikler${cs.length ? " · " + cs.reduce((a, c) => a + cAlive(c), 0) + " canlı" : ""}</span></div><div class="card">${cs.length ? cs.map(c => cutRow(c, true)).join("") : `<p class="small muted" style="margin:0 0 10px">Köklendirmeye çalıştığın çelikleri burada takip edebilirsin: köklenme süresi, nem kontrolü, kubbe ve don uyarıları.</p>`}<div class="btns eq" style="margin-top:${cs.length ? 12 : 0}px"><button class="btn" id="cadd">${ic("plus")}Çelik ekle</button></div></div>`;
+  if (st.trees.length) h += `<div class="sec">Toplu işlemler</div><div class="card"><div class="btns eq"><button class="btn" id="batch">${ic("note")}Toplu kayıt</button><button class="btn" id="sitter">${ic("share")}Bakıcı notu</button></div><p class="tiny muted" style="margin:10px 0 0">Toplu kayıt: aynı gün birden fazla ağaca yapılan işi tek seferde gir. Bakıcı notu: tatile giderken bırakılacak talimat (çelikler dahil).</p></div>`;
   app.innerHTML = h; fillCovers(); bindCutRows(); $("#cadd").onclick = () => editCutting();
   [$("#add"), $("#add2")].forEach(b => b && (b.onclick = () => editTree()));
   if ($("#batch")) $("#batch").onclick = batchLog; if ($("#sitter")) $("#sitter").onclick = sitterNote;
@@ -640,7 +643,7 @@ function editTree(id, presetSp) {
     <label class="f" for="ta">Ne zamandır sende?</label><input type="date" id="ta" value="${esc(f.acq)}">
     <label class="f" for="tr">Son saksı değişimi</label><input type="month" id="tr" value="${esc((f.repot || "").slice(0, 7))}">
     <label class="f" for="tno">Notlar</label><textarea id="tno" placeholder="Nereden aldın, hedeflediğin stil…">${esc(f.notes)}</textarea>
-    <div class="btns" style="margin-top:16px"><button class="btn pri" id="tsv">Kaydet</button>${t0 ? `<button class="btn warn" id="tdel">Sil</button>` : ""}</div>`);
+    <div class="btns eq" style="margin-top:16px"><button class="btn pri" id="tsv">Kaydet</button>${t0 ? `<button class="btn warn" id="tdel">Sil</button>` : ""}</div>`);
   const toggleSp = bindSpField(f, sp => { if (!t0 && !$("#tn").value) $("#tn").placeholder = spS(SPM[sp]); plw(); });
   const plw = () => { const sp = SPM[f.sp]; if (!sp) { $("#plw").textContent = ""; return; } $("#plw").textContent = sp.place === "out" && f.place === "in" ? "Bu tür dışarıda yaşar; içeride zamanla zayıflar ve ölür." : sp.place === "in" && f.place !== "in" ? `Tropikal: geceler ${T(sp.minC)}°C altına inince içeri al.` : f.place === "balcony" ? "Üstü kapalı balkonlar çoğu zaman az ışık alır." : ""; };
   bindSegs(f); $("[data-seg=place]").addEventListener("click", plw); plw();
@@ -655,7 +658,7 @@ function logSheet(id, type = "prune") {
     <p class="tiny muted" id="lhint" style="margin:10px 2px 0"></p>
     <label class="f" for="ld">Tarih</label><input type="date" id="ld" value="${today()}" max="${today()}">
     <label class="f" for="ln">Not</label><textarea id="ln" placeholder="Ne yaptın, nereye?"></textarea>
-    <div class="btns" style="margin-top:14px"><button class="btn pri" id="lsv">Kaydet</button></div>`);
+    <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="lsv">Kaydet</button></div>`);
   const hint = () => { const sp = SPM[t.sp]; $("#lhint").textContent = { prune: "Bir seferde yaprakların %25–30'undan fazlasını alma.", trim: sp.id.includes("juniper") ? "Uç koparma yapma: makasla bir çatala kadar geri kes." : "Kısalttığın sürgünlerde en az 1–2 yaprak bırak.", wire: `Bu tür için ${sp.wireDays} günde bir tel kontrolü hatırlatılacak. Nota hangi dal olduğunu yaz.`, repot: "Sonraki 2–3 hafta rüzgârdan koru, 4–6 hafta gübre verme.", defol: sp.defol || "", feed: "Sulanmış toprağa ver; kuru köke gübre verme.", bud: "Tomurcuk şişmesi saksı değişimi için en iyi işarettir." }[o.type] || ""; };
   hint(); document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; hint(); });
   $("#lsv").onclick = () => { const d = $("#ld").value || today(), note = $("#ln").value.trim(); if (o.type === "water" || o.type === "check") { if (d === today()) logWater(t, o.type, note); else addLog(t, { type: o.type, d, note }); } else addLog(t, { type: o.type, d, note }); closeSheet(); toast("Kaydedildi"); route(); };
@@ -665,7 +668,7 @@ function batchLog() {
   sheet(`${sh("Toplu kayıt")}<label class="f">İş</label><div class="chips" style="flex-wrap:wrap">${Object.entries(LT).filter(([k]) => !["wire", "unwire", "wirecheck"].includes(k)).map(([k, [l]]) => `<button class="chip ${k === o.type ? "on" : ""}" data-lt="${k}">${l}</button>`).join("")}</div>
     <label class="f">Ağaçlar</label><div class="chk">${st.trees.map(t => `<label><input type="checkbox" value="${t.id}">${esc(t.name)}</label>`).join("")}</div>
     <label class="f" for="bd">Tarih</label><input type="date" id="bd" value="${today()}" max="${today()}"><label class="f" for="bn">Not</label><input type="text" id="bn" placeholder="Örn. sıvı gübre, yarı doz">
-    <div class="btns" style="margin-top:14px"><button class="btn pri" id="bsv">Kaydet</button></div>`);
+    <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="bsv">Kaydet</button></div>`);
   document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; });
   $("#bsv").onclick = () => { document.querySelectorAll(".chk input:checked").forEach(c => sel.add(c.value)); if (!sel.size) return toast("En az bir ağaç seç");
     const d = $("#bd").value || today(), note = $("#bn").value; sel.forEach(id => { const t = tree(id); if ((o.type === "water" || o.type === "check") && d === today()) logWater(t, o.type, note); else addLog(t, { type: o.type, d, note }); });
@@ -684,7 +687,7 @@ async function viewTree(id) {
   const tasks = tasksFor(t);
   let h = `<div class="top det"><a class="iconbtn" href="#agaclar" aria-label="Geri">${ic("back")}</a><div class="grow"><h1 style="font-size:28px">${esc(t.name)}</h1><div class="sub"><a href="#tur-${sp.id}">${esc(sp.tr)}</a></div></div><button class="iconbtn" id="ted" aria-label="Düzenle">${ic("edit")}</button></div>
   <div class="hero">${last ? `<img alt="" src="${purl(last)}">` : PH}</div>
-  <div class="btns" style="margin-bottom:12px"><button class="btn pri" id="tw">${ic("drop")}Suladım</button><button class="btn" id="tcam">${ic("cam")}Fotoğraf</button><button class="btn" id="tlog">${ic("plus")}Kayıt</button></div>
+  <div class="btns eq" style="margin-bottom:12px"><button class="btn pri" id="tw">${ic("drop")}Suladım</button><button class="btn" id="tcam">${ic("cam")}Fotoğraf</button><button class="btn" id="tlog">${ic("plus")}Kayıt</button></div>
   <div class="card"><h2>Durum</h2><dl class="kv">
     <dt>Su</dt><dd>${ws.state === "dry" ? "Kurumuş olabilir" : ws.state === "check" ? "Kontrol zamanı" : ws.state === "wet" ? "Muhtemelen nemli" : "Bilinmiyor"}${ws.last ? ` · son sulama ${ago(ws.last.d)}` : ""}</dd>
     <dt>Ritim</dt><dd>${(t.learn || []).length ? `${t.learn.length} sulamadan öğrendi` : "Henüz öğrenmedi"} · ${nw(`son 30 günde ${n30} sulama`)}</dd>
@@ -695,7 +698,7 @@ async function viewTree(id) {
   if (tasks.length) h += `<div class="sec">${MONL[curMonth() - 1]}</div><div class="card">${tasks.map(x => taskRow({ ...x, t })).join("")}</div>`;
   if (wires.length) h += `<div class="sec">Takılı teller</div><div class="card">${wires.map(w => `<div class="task"><div class="ti">${ic("wire")}</div><div class="grow"><b>${esc(w.where || "Tel")}</b><p>${fmtD(w.d)} · ${daysBetween(w.d, today())} gün · son kontrol ${ago(w.chk || w.d)}</p></div><button class="btn ghost" style="min-height:36px" data-uw="${t.id}|${w.id}">Söktüm</button></div>`).join("")}</div>`;
   h += `<div class="sec">Fotoğraflar · ${photos.length}</div><div class="card">${photos.length ? `<div class="pgrid">${photos.slice().reverse().slice(0, 9).map(p => `<button data-ph="${p.id}"><img alt="" src="${purl(p)}"><span>${fmtD(p.d)}</span></button>`).join("")}</div>
-    <div class="btns" style="margin-top:10px">${photos.length > 1 ? `<button class="btn" id="tcmp">Önce / sonra</button><button class="btn" id="ttl">${ic("play")}Zaman atlamalı</button>` : ""}</div>` : `<p class="small muted" style="margin:0">Her ay aynı açıdan bir fotoğraf çek. Kamera bir önceki fotoğrafı yarı saydam gösterir, açıyı tutturursun.</p>`}</div>`;
+    <div class="btns eq" style="margin-top:10px">${photos.length > 1 ? `<button class="btn" id="tcmp">Önce / sonra</button><button class="btn" id="ttl">${ic("play")}Zaman atlamalı</button>` : ""}</div>` : `<p class="small muted" style="margin:0">Her ay aynı açıdan bir fotoğraf çek. Kamera bir önceki fotoğrafı yarı saydam gösterir, açıyı tutturursun.</p>`}</div>`;
   h += `<div class="sec">Geçmiş</div><div class="card tl">${items.length ? items.map(x => x.kind === "photo" ? `<div class="tli"><span class="d">${fmtD(x.d)}</span><img alt="" src="${purl(x)}"></div>` : `<div class="tli"><span class="d">${fmtD(x.d)}</span><div class="grow"><b class="small">${LT[x.type]?.[0] || x.type}</b>${x.note ? `<div class="tiny muted">${esc(x.note)}</div>` : ""}</div><button class="x" data-el="${x.id}" aria-label="Kaydı düzenle">${ic("edit")}</button></div>`).join("") : `<p class="small muted" style="margin:0">Henüz kayıt yok.</p>`}</div>
   <div class="sec">Topluluğa sor</div><div class="card"><p class="small muted" style="margin:0 0 10px">r/Bonsai'de ilk sorulan şey konumun, ağacın geçmişi ve fotoğraf. Hepsini tek metinde hazırlar.</p><button class="btn" id="treddit">${ic("copy")}r/Bonsai sorusu hazırla</button></div>`;
   app.innerHTML = h;
@@ -716,7 +719,7 @@ function editLog(t, id) {
   sheet(`${sh("Kaydı düzenle")}<div class="chips" style="flex-wrap:wrap">${types.map(([k, [n]]) => `<button class="chip ${k === l.type ? "on" : ""}" data-lt="${k}">${n}</button>`).join("")}</div>
     <label class="f" for="ed">Tarih</label><input type="date" id="ed" value="${l.d}" max="${today()}">
     <label class="f" for="en">Not</label><textarea id="en">${esc(l.note)}</textarea>
-    <div class="btns" style="margin-top:14px"><button class="btn pri" id="esv">Kaydet</button><button class="btn warn" id="edel">Sil</button></div>`);
+    <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="esv">Kaydet</button><button class="btn warn" id="edel">Sil</button></div>`);
   document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; });
   $("#esv").onclick = () => { const d = $("#ed").value || l.d; if (d !== l.d) { l.d = d; l.ts = d === today() ? Date.now() : parseD(d).getTime() + 12 * 3600e3; }
     l.type = o.type; l.note = $("#en").value.trim();
@@ -725,7 +728,7 @@ function editLog(t, id) {
   $("#edel").onclick = () => askConfirm("Bu kayıt silinsin mi?", "Sil", () => { const u = snapUndo(t); t.logs = t.logs.filter(x => x.id !== id); syncDerived(t); save(); toast("Kayıt silindi", u); route(); });
 }
 function photoSheet(p, t) {
-  sheet(`${sh(fmtD(p.d))}<img alt="" src="${purl(p)}" style="width:100%;border-radius:16px;display:block"><label class="f" for="pd">Tarih</label><input type="date" id="pd" value="${p.d}" max="${today()}"><div class="btns" style="margin-top:12px"><button class="btn pri" id="psv">Kaydet</button><button class="btn warn" id="pdel">Sil</button></div>`);
+  sheet(`${sh(fmtD(p.d))}<img alt="" src="${purl(p)}" style="width:100%;border-radius:16px;display:block"><label class="f" for="pd">Tarih</label><input type="date" id="pd" value="${p.d}" max="${today()}"><div class="btns eq" style="margin-top:12px"><button class="btn pri" id="psv">Kaydet</button><button class="btn warn" id="pdel">Sil</button></div>`);
   $("#psv").onclick = async () => { p.d = $("#pd").value || p.d; p.ts = parseD(p.d).getTime() + 12 * 3600e3; await IDB.put({ id: p.id, tree: p.tree, d: p.d, ts: p.ts, blob: p.blob }); closeSheet(); route(); };
   $("#pdel").onclick = () => askConfirm("Fotoğraf silinsin mi?", "Sil", async () => { await IDB.del(p.id); route(); });
 }
@@ -733,7 +736,7 @@ async function savePhoto(t, blob) { await IDB.put({ id: uid(), tree: t.id, d: to
 function camera(t, last) {
   sheet(`${sh("Rehberli çekim")}<div class="cam" id="camb"><video id="cv" playsinline muted autoplay></video>${last ? `<img id="cg" alt="" src="${purl(last)}" style="opacity:.4">` : ""}</div>
     ${last ? `<label class="f" for="cop">Önceki fotoğrafın görünürlüğü</label><input type="range" id="cop" min="0" max="80" value="40">` : `<p class="tiny muted">İlk fotoğraf. Sonrakilerde bu kare yarı saydam görünecek.</p>`}
-    <p class="tiny muted" id="cmsg"></p><div class="btns"><button class="btn pri" id="csnap">${ic("cam")}Çek</button><label class="btn" style="position:relative">Galeriden<input type="file" accept="image/*" id="cfile" style="position:absolute;inset:0;opacity:0"></label></div>`);
+    <p class="tiny muted" id="cmsg"></p><div class="btns eq"><button class="btn pri" id="csnap">${ic("cam")}Çek</button><label class="btn" style="position:relative">Galeriden<input type="file" accept="image/*" id="cfile" style="position:absolute;inset:0;opacity:0"></label></div>`);
   let stream = null; window._camStop = () => { if (stream) stream.getTracks().forEach(x => x.stop()); stream = null; window._camStop = null; };
   if ($("#cop")) $("#cop").oninput = e => $("#cg").style.opacity = e.target.value / 100;
   (async () => { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); $("#cv").srcObject = stream; }
@@ -762,7 +765,7 @@ function timelapse(ps) {
   tm = setTimeout(step, sp); window._tlStop = () => { clearTimeout(tm); window._tlStop = null; }; $("#tls").oninput = e => sp = +e.target.value;
 }
 function copyBox(title, text, extra = "") {
-  sheet(`${sh(title)}${extra}<pre class="out" id="cbx">${esc(text)}</pre><div class="btns" style="margin-top:12px"><button class="btn pri" id="ccp">${ic("copy")}Kopyala</button>${navigator.share ? `<button class="btn" id="csh">${ic("share")}Paylaş</button>` : ""}</div>`);
+  sheet(`${sh(title)}${extra}<pre class="out" id="cbx">${esc(text)}</pre><div class="btns eq" style="margin-top:12px"><button class="btn pri" id="ccp">${ic("copy")}Kopyala</button>${navigator.share ? `<button class="btn" id="csh">${ic("share")}Paylaş</button>` : ""}</div>`);
   $("#ccp").onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Kopyalandı"); } catch (e) { const r = document.createRange(); r.selectNodeContents($("#cbx")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Metni seçtim, kopyala"); } };
   if ($("#csh")) $("#csh").onclick = () => navigator.share({ text }).catch(() => {});
 }
@@ -782,7 +785,7 @@ Question: `;
   copyBox("r/Bonsai sorusu", txt, `<p class="small muted" style="margin:0 0 10px">Sorunu sona yaz, fotoğrafları ekle. Başlangıç soruları subreddit'in haftalık başlangıç başlığına (Weekly Beginner's Thread) yazılıyor; ilk sorulan şey hep konum ve fotoğraf.</p>`);
 }
 function sitterNote() {
-  sheet(`${sh("Bakıcı notu")}<p class="small muted" style="margin:0 0 6px">Tarih değil yöntem bırak: tek bir unutulan gün yetebiliyor.</p><label class="f" for="s1">Gidiş</label><input type="date" id="s1" value="${today()}"><label class="f" for="s2">Dönüş</label><input type="date" id="s2" value="${addDays(today(), 7)}"><div class="btns" style="margin-top:14px"><button class="btn pri" id="sgo">Notu hazırla</button></div>`);
+  sheet(`${sh("Bakıcı notu")}<p class="small muted" style="margin:0 0 6px">Tarih değil yöntem bırak: tek bir unutulan gün yetebiliyor.</p><label class="f" for="s1">Gidiş</label><input type="date" id="s1" value="${today()}"><label class="f" for="s2">Dönüş</label><input type="date" id="s2" value="${addDays(today(), 7)}"><div class="btns eq" style="margin-top:14px"><button class="btn pri" id="sgo">Notu hazırla</button></div>`);
   $("#sgo").onclick = () => { const a = $("#s1").value, b = $("#s2").value, d = st.weather?.d; let hot = [], cold = [];
     if (d) d.time.forEach((x, i) => { if (x >= a && x <= b) { if (d.temperature_2m_max[i] >= 30) hot.push(`${fmtD(x)} (${Math.round(d.temperature_2m_max[i])}°)`); cold.push([x, d.temperature_2m_min[i]]); } });
     const lines = st.trees.map(t => { const sp = SPM[t.sp]; const c = cold.filter(([, m]) => m < sp.minC && t.place !== "in").map(([x, m]) => `${fmtD(x)} ${T(m)}°`);
@@ -852,6 +855,7 @@ function cutAlerts() {
   return out;
 }
 function cutRow(c, link) {
+  if (!cAlive(c)) { const pr = (c.promoted || []).length; return `<div class="wt"><a class="av" href="#celik-${c.id}">${CPH}</a><div class="grow"><a class="nm" href="#celik-${c.id}" style="color:inherit;text-decoration:none">${esc(cName(c))}</a><div class="st">Tamamlandı${pr ? " · " + nw(`${pr} ağaca çevrildi`) : ""}${c.dead ? " · " + nw(`${c.dead} kayıp`) : ""}</div></div></div>`; }
   const sp = SPM[c.sp], m = cMoist(c), g = cStage(c), pct = Math.min(100, Math.round(g.w / g.b * 100));
   const mt = m.dry ? (m.state === "unknown" ? "Sulama kaydı yok: toprak tamamen kuruysa sula" : m.state === "due" ? "Toprağa bak: tamamen kuruysa sula" : m.state === "check" ? "Yakında toprağa bak" : `Son kontrol ${ago(m.last.d)}`) : m.state === "unknown" ? "Nem kaydı yok: bak ve kaydet" : m.state === "due" ? "Nemine bakma zamanı" : m.state === "check" ? "Yakında nemine bak" : `Nem kontrolü ${ago(m.last.d)}`;
   return `<div class="wt"><a class="av" href="#celik-${c.id}" data-cover="${c.id}">${CPH}</a><div class="grow"><div class="row" style="align-items:baseline"><a class="nm grow" href="#celik-${c.id}" style="color:inherit;text-decoration:none">${esc(cName(c))}</a><span class="tiny muted" style="text-align:right">${nw(`${cAlive(c)} adet`)}${c.rooted ? " · " + nw(`${c.rooted} köklü`) : ""}${c.dome ? "<br>" + nw("kubbe altında") : ""}</span></div>
@@ -886,13 +890,13 @@ function editCutting(id, presetSp) {
     <label class="f" for="chor">Köklendirme hormonu</label><input type="text" id="chor" value="${esc(f.hormone)}" placeholder="Örn. IBA toz, yok">
     <label class="f" for="ccon">Kap</label><input type="text" id="ccon" value="${esc(f.container)}" placeholder="Örn. ortak tepsi, tek tek saksı">
     <label class="f" for="cno">Notlar</label><textarea id="cno" placeholder="Planlar, kararlar">${esc(f.notes)}</textarea>
-    <div class="btns" style="margin-top:16px"><button class="btn pri" id="csv">Kaydet</button>${c0 ? `<button class="btn warn" id="cdel">Sil</button>` : ""}</div>`);
+    <div class="btns eq" style="margin-top:16px"><button class="btn pri" id="csv">Kaydet</button>${c0 ? `<button class="btn warn" id="cdel">Sil</button>` : ""}</div>`);
   const seg = { type: f.type, place: f.place, dome: f.dome ? "y" : "n", heat: f.heat ? "y" : "n" }; bindSegs(seg);
   const toggleSp = bindSpField(f);
   $("#csv").onclick = () => { if (!SPM[f.sp]) { $("#spbtn").classList.add("need"); toggleSp(true); return toast("Önce türü seç"); }
-    const n = parseInt($("#ccount").value, 10); if (!(n > 0)) return toast("Adet en az 1 olmalı");
+    const raw = $("#ccount").value.trim(), n = /^\d+$/.test(raw) ? +raw : NaN; if (!(n > 0)) return toast("Adet 1 ya da daha büyük bir tam sayı olmalı");
     Object.assign(f, { name: $("#cn").value.trim(), src: $("#csrc").value, count: n, d: $("#cd").value || today(), type: seg.type, place: seg.place, dome: seg.dome === "y", heat: seg.heat === "y", medium: $("#cmed").value.trim(), hormone: $("#chor").value.trim(), container: $("#ccon").value.trim(), notes: $("#cno").value });
-    if ($("#crt")) { f.rooted = Math.max(0, parseInt($("#crt").value, 10) || 0); f.dead = Math.max(0, parseInt($("#cdd").value, 10) || 0); }
+    if ($("#crt")) { const ok = v => /^\d+$/.test(v.trim()); if (!ok($("#crt").value) || !ok($("#cdd").value)) return toast("Kök ve kayıp tam sayı olmalı"); f.rooted = +$("#crt").value.trim(); f.dead = +$("#cdd").value.trim(); }
     f.dead = Math.min(f.dead || 0, f.count); f.rooted = Math.min(f.rooted || 0, cAlive(f));
     if (c0) Object.assign(c0, f); else st.cuttings.push(f); save(); closeSheet(); toast("Kaydedildi"); if (c0) route(); else location.hash = "#celik-" + f.id; };
   if ($("#cdel")) $("#cdel").onclick = () => askConfirm(`<b>${esc(cName(c0))}</b> ve kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.cuttings = st.cuttings.filter(x => x.id !== c0.id); save(); for (const p of await IDB.byTree(c0.id)) await IDB.del(p.id); location.hash = "#agaclar"; });
@@ -903,7 +907,7 @@ function cutLogSheet(c, type = "roots") {
     <div id="cnw"><label class="f" for="cln">Kaç tane?</label><input type="text" inputmode="numeric" id="cln" value="1"></div>
     <label class="f" for="cld">Tarih</label><input type="date" id="cld" value="${today()}" max="${today()}">
     <label class="f" for="clt">Not</label><textarea id="clt"></textarea>
-    <div class="btns" style="margin-top:14px"><button class="btn pri" id="clsv">Kaydet</button></div>`);
+    <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="clsv">Kaydet</button></div>`);
   const nshow = () => $("#cnw").hidden = !["roots", "loss"].includes(o.type); nshow();
   document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; nshow(); });
   $("#clsv").onclick = () => { const u = snapCut(c); cAddLog(c, { type: o.type, d: $("#cld").value || today(), note: $("#clt").value.trim(), n: Math.max(1, parseInt($("#cln").value, 10) || 1) }); closeSheet(); toast("Kaydedildi", u); route(); };
@@ -914,7 +918,7 @@ function editCutLog(c, id) {
     <label class="f" for="ed">Tarih</label><input type="date" id="ed" value="${l.d}" max="${today()}">
     <label class="f" for="en">Not</label><textarea id="en">${esc(l.note)}</textarea>
     <p class="tiny muted">Kök ve kayıp sayılarını Durum kartındaki düzenle ile değiştirebilirsin.</p>
-    <div class="btns" style="margin-top:10px"><button class="btn pri" id="esv">Kaydet</button><button class="btn warn" id="edel">Sil</button></div>`);
+    <div class="btns eq" style="margin-top:10px"><button class="btn pri" id="esv">Kaydet</button><button class="btn warn" id="edel">Sil</button></div>`);
   document.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); o.type = b.dataset.lt; });
   $("#esv").onclick = () => { const d = $("#ed").value || l.d; if (d !== l.d) { l.d = d; l.ts = d === today() ? Date.now() : parseD(d).getTime() + 12 * 3600e3; } l.type = o.type; l.note = $("#en").value.trim(); save(); closeSheet(); toast("Kayıt güncellendi"); route(); };
   $("#edel").onclick = () => askConfirm("Bu kayıt silinsin mi?", "Sil", () => { const u = snapCut(c); c.logs = c.logs.filter(x => x.id !== id); save(); toast("Kayıt silindi", u); route(); });
@@ -935,18 +939,18 @@ async function viewCutting(id) {
   const src = c.src && tree(c.src);
   let h = `<div class="top det"><a class="iconbtn" href="#agaclar" aria-label="Geri">${ic("back")}</a><div class="grow"><h1 style="font-size:28px">${esc(cName(c))}</h1><div class="sub"><a href="#tur-${sp.id}">${esc(sp.tr)}</a>${src ? ` · ${esc(src.name)} ağacından` : ""}</div></div><button class="iconbtn" id="ced" aria-label="Düzenle">${ic("edit")}</button></div>
   <div class="hero">${last ? `<img alt="" src="${purl(last)}">` : CPH}</div>
-  <div class="btns" style="margin-bottom:12px"><button class="btn pri" data-cw="${c.id}">${ic("drop")}Suladım</button><button class="btn" id="ccam">${ic("cam")}Fotoğraf</button><button class="btn" id="clog">${ic("plus")}Kayıt</button></div>
+  <div class="btns eq" style="margin-bottom:12px">${cAlive(c) ? `<button class="btn pri" data-cw="${c.id}">` : `<button class="btn" disabled hidden>`}${ic("drop")}Suladım</button><button class="btn" id="ccam">${ic("cam")}Fotoğraf</button><button class="btn" id="clog">${ic("plus")}Kayıt</button></div>
   <div class="card"><h2>Durum</h2><div class="meter" style="height:10px"><i style="width:${Math.max(4, Math.min(100, Math.round(g.w / g.b * 100)))}%;background:${g.k === "late" ? "var(--clay)" : g.k === "window" ? "var(--sun)" : "var(--moss)"}"></i></div>
-    <p class="small" style="margin:6px 0 12px">${nw(`${Math.floor(g.w)}. hafta`)} · ${g.t}. Bu tür için tipik köklenme ${nw(`${g.a}–${g.b} hafta`)} (yaklaşık; mevsime ve yönteme göre değişir).</p>
+    <p class="small" style="margin:6px 0 12px">${nw(`${Math.floor(g.w)}. hafta`)} · ${g.t}.${g.k === "wait" ? "" : ` Bu tür için tipik köklenme ${nw(`${g.a}–${g.b} hafta`)}.`} Süreler yaklaşık; mevsime ve yönteme göre değişir.</p>
     <dl class="kv"><dt>Adet</dt><dd>${nw(`${c.count} toplam`)} · ${nw(`${cAlive(c)} canlı`)} · ${nw(`${c.rooted || 0} köklü`)}${c.dead ? " · " + nw(`${c.dead} kayıp`) : ""}</dd>
     <dt>Alındı</dt><dd>${fmtD(c.d)} (${ago(c.d)})</dd>${c.type ? `<dt>Tip</dt><dd>${CTYPE[c.type]}</dd>` : ""}
     <dt>Yer</dt><dd>${PLACE[c.place]}${c.dome ? " · kubbe altında" : ""}${c.heat ? " · ısıtıcı mat" : ""}</dd>
     <dt>Su</dt><dd>${m.state === "unknown" ? "Kayıt yok" : "Son kontrol " + ago(m.last.d)} · ${m.dry ? "toprak tamamen kuruyunca" : c.dome ? "2–3 günde bir bak" : "her gün bak"}</dd>
     ${c.medium ? `<dt>Ortam</dt><dd>${esc(c.medium)}</dd>` : ""}${c.hormone ? `<dt>Hormon</dt><dd>${esc(c.hormone)}</dd>` : ""}${c.container ? `<dt>Kap</dt><dd>${esc(c.container)}</dd>` : ""}
     <dt>Koruma</dt><dd>${c.place === "in" ? "İçeride" : T(cMin(sp)) + "°C altında"}</dd></dl>${c.notes ? `<p class="small muted" style="margin:10px 0 0;white-space:pre-wrap">${esc(c.notes)}</p>` : ""}
-    <div class="btns" style="margin-top:12px"><button class="btn" id="croot">Kök gördüm</button><button class="btn" id="closs">Kayıp</button>${c.rooted ? `<button class="btn pri" id="cprom">${ic("tree")}Ağaca çevir</button>` : ""}</div></div>`;
+    <div class="btns eq" style="margin-top:12px"><button class="btn" id="croot">Kök gördüm</button><button class="btn" id="closs">Kayıp</button>${c.rooted ? `<button class="btn pri" id="cprom">Ağaca çevir</button>` : ""}</div></div>`;
   if (tasks.length) h += `<div class="sec">Şimdi</div><div class="card">${tasks.map(x => `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${x.h}</b><p>${x.p}</p></div></div>`).join("")}</div>`;
-  h += `<div class="sec">Fotoğraflar · ${photos.length}</div><div class="card">${photos.length ? `<div class="pgrid">${photos.slice().reverse().slice(0, 9).map(p => `<button data-ph="${p.id}"><img alt="" src="${purl(p)}"><span>${fmtD(p.d)}</span></button>`).join("")}</div>${photos.length > 1 ? `<div class="btns" style="margin-top:10px"><button class="btn" id="ccmp">Önce / sonra</button></div>` : ""}` : `<p class="small muted" style="margin:0">Haftada bir fotoğraf, köklenme ve yeni sürgünü izlemeyi kolaylaştırır.</p>`}</div>
+  h += `<div class="sec">Fotoğraflar · ${photos.length}</div><div class="card">${photos.length ? `<div class="pgrid">${photos.slice().reverse().slice(0, 9).map(p => `<button data-ph="${p.id}"><img alt="" src="${purl(p)}"><span>${fmtD(p.d)}</span></button>`).join("")}</div>${photos.length > 1 ? `<div class="btns eq" style="margin-top:10px"><button class="btn" id="ccmp">Önce / sonra</button></div>` : ""}` : `<p class="small muted" style="margin:0">Haftada bir fotoğraf, köklenme ve yeni sürgünü izlemeyi kolaylaştırır.</p>`}</div>
   <div class="sec">Geçmiş</div><div class="card tl">${items.length ? items.map(x => x.kind === "photo" ? `<div class="tli"><span class="d">${fmtD(x.d)}</span><img alt="" src="${purl(x)}"></div>` : `<div class="tli"><span class="d">${fmtD(x.d)}</span><div class="grow"><b class="small">${CLT[x.type]?.[0] || x.type}</b>${x.note ? `<div class="tiny muted">${esc(x.note)}</div>` : ""}</div><button class="x" data-cel="${x.id}" aria-label="Kaydı düzenle">${ic("edit")}</button></div>`).join("") : `<p class="small muted" style="margin:0">Henüz kayıt yok.</p>`}</div>`;
   app.innerHTML = h; bindCutRows();
   $("#ced").onclick = () => editCutting(id); $("#clog").onclick = () => cutLogSheet(c, "roots");
@@ -1009,13 +1013,13 @@ function viewSpecies(id) {
   <div class="card sp">${sec("Sulama", s.w)}${sec("Budama", s.p)}${sec("Yaprak alma", s.defol)}${sec("Tel", s.wi)}${sec("Saksı değişimi", s.r)}${sec("Gübre", s.f)}${sec("Kış ve yer", s.k)}
   ${s.m?.length ? `<h3>Sık yapılan hatalar</h3><ul>${s.m.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}${sec("Zararlı ve hastalık", s.z)}
   <h3>Kaynaklar</h3><ul>${s.src.map(k => SRC[k] ? `<li><a href="${SRC[k].u}" target="_blank" rel="noopener">${SRC[k].t}</a></li>` : "").join("")}</ul></div>
-  <div class="btns"><button class="btn pri" id="sadd">${ic("plus")}Bu türden ağaç ekle</button><button class="btn" id="scadd">${ic("plus")}Bu türden çelik ekle</button></div>`;
+  <div class="btns eq"><button class="btn pri" id="sadd">${ic("plus")}Bu türden ağaç ekle</button><button class="btn" id="scadd">${ic("plus")}Bu türden çelik ekle</button></div>`;
   $("#sadd").onclick = () => editTree(null, s.id); $("#scadd").onclick = () => editCutting(null, s.id);
 }
 
 /* ---------- AYARLAR ---------- */
 function openLocation() {
-  sheet(`${sh("Konum")}<p class="small muted" style="margin:0 0 10px">Hava durumu ve iklim bu konumdan hesaplanır.</p><div class="btns" style="margin-bottom:10px"><button class="btn" id="lgeo">${ic("pin")}Konumumu kullan</button><button class="btn" id="list">İstanbul</button></div>
+  sheet(`${sh("Konum")}<p class="small muted" style="margin:0 0 10px">Hava durumu ve iklim bu konumdan hesaplanır.</p><div class="btns eq" style="margin-bottom:10px"><button class="btn" id="lgeo">${ic("pin")}Konumumu kullan</button><button class="btn" id="list">İstanbul</button></div>
     <input type="search" id="lq" placeholder="Şehir ara"><div class="res" id="lres" style="margin-top:6px"></div>`);
   const pick = async (lat, lon, city) => { st.settings.lat = +(+lat).toFixed(3); st.settings.lon = +(+lon).toFixed(3); st.settings.city = city; st.weather = null; save(); closeSheet(); toast("Konum kaydedildi"); await refresh(true); };
   $("#list").onclick = () => pick(41.015, 28.979, "İstanbul");
@@ -1030,15 +1034,15 @@ function viewSettings(app) {
   app.innerHTML = `<div class="top"><div><h1>Ayarlar</h1></div></div>
   <div class="card"><h2>Konum ve iklim</h2><p class="small" style="margin:0 0 10px">${s.city ? `<b>${esc(s.city)}</b>` : "Konum seçilmedi."}</p>
     ${c ? `<dl class="kv"><dt>Tipik en soğuk gece</dt><dd>${dec(c.absMin)}°C</dd><dt>Yaklaşık USDA bölgesi</dt><dd>${z || "—"}</dd><dt>Tomurcuk şişmesi</dt><dd>${MONL[(c.bud || fallbackBud()) - 1]}</dd></dl><p class="tiny muted">Son 3 yılın günlük verisinden (Open-Meteo). Tek tek yıllar değişir; bu bir tahmindir.</p>` : ""}
-    <div class="btns"><button class="btn" id="sloc">${ic("pin")}Konumu değiştir</button><button class="btn ghost" id="sref">Verileri yenile</button></div>
+    <div class="btns eq"><button class="btn" id="sloc">${ic("pin")}Konumu değiştir</button><button class="btn ghost" id="sref">Verileri yenile</button></div>
     <label class="f" for="sbud">Tomurcuk ayı</label><select id="sbud"><option value="">Otomatik</option>${MONL.map((m, i) => `<option value="${i + 1}" ${s.budOverride === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
     <p class="tiny muted">Ağaçlarının tomurcukları gerçekte hangi ay şişiyorsa onu seçersen bütün takvim ona göre kayar.</p></div>
   <div class="card" id="pcard"></div>
   <div class="card"><h2>Su tahmini nasıl çalışıyor?</h2><p class="small" style="margin:0">Her gün için havadan buharlaşma (ET₀, mm) alınır; saksı boyu, toprak, türün susuzluğu ve mevsimle çarpılıp son sulamadan beri toplanır. "Suladım" dediğin anlardaki toplam, o ağacın kuruma eşiği olarak öğrenilir; "Gerek yoktu" dediğinde eşik yukarı kayar. Bu bir tahmin: amacı ne zaman kontrol edeceğini söylemek, parmak testinin yerini almak değil.</p></div>
   <div class="card"><h2>Yedek</h2><p class="small muted" style="margin:0 0 10px">Veriler bu cihazın tarayıcısında durur. Telefon değiştirmeden ya da Safari verilerini silmeden önce yedek al.</p>
     <label class="chk" style="margin-bottom:10px"><label><input type="checkbox" id="xph">Fotoğrafları da ekle</label></label>
-    <div class="btns"><button class="btn" id="xout">Yedeği indir</button><label class="btn" style="position:relative">Yedekten yükle<input type="file" accept="application/json,.json" id="xin" style="position:absolute;inset:0;opacity:0"></label><button class="btn warn" id="xreset">Her şeyi sil</button></div></div>
-  <div class="card"><h2>Metinden ekle</h2><p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div></div>
+    <div class="btns eq"><button class="btn" id="xout">Yedeği indir</button><label class="btn" style="position:relative">Yedekten yükle<input type="file" accept="application/json,.json" id="xin" style="position:absolute;inset:0;opacity:0"></label></div><button class="btn ghost" id="xreset" style="width:100%;margin-top:10px;color:var(--clay)">Her şeyi sil</button></div>
+  <div class="card"><h2>Metinden ekle</h2><p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns eq" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div></div>
   <div class="card"><h2>Kaynaklar</h2><ul class="small" style="margin:0;padding-left:18px">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${x.t}</a></li>`).join("")}<li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo hava ve iklim verisi</a></li></ul></div>`;
   drawPush();
   $("#madd").onclick = () => { let j; try { j = JSON.parse($("#mtxt").value.trim().replace(/^```\w*|```$/g, "")); } catch (e) { return toast("Metin okunamadı"); }
@@ -1053,8 +1057,8 @@ function viewSettings(app) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" })); a.download = `bonsai-yedek-${today()}.json`; document.body.append(a); a.click(); a.remove(); };
   $("#xin").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.v !== 1 || !Array.isArray(j.trees)) throw 0;
     for (const p of j.photos || []) { const b = await (await fetch(p.data)).blob(); await IDB.put({ id: p.id, tree: p.tree, d: p.d, ts: p.ts, blob: b }); }
-    delete j.photos; st = j; save(); toast("Yedek yüklendi"); await refresh(true); } catch (er) { toast("Bu dosya okunamadı"); } };
-  $("#xreset").onclick = () => askConfirm("Bütün ağaçlar, kayıtlar ve fotoğraflar bu cihazdan silinecek.", "Hepsini sil", async () => { for (const p of await IDB.all()) await IDB.del(p.id); st = { v: 1, settings: {}, trees: [], weather: null }; save(); location.hash = "#bugun"; route(); });
+    delete j.photos; if (j.settings?.push) { j.settings.push.on = false; j.settings.push.key = null; j.settings.push.err = ""; } st = j; save(); toast("Yedek yüklendi"); await refresh(true); } catch (er) { toast("Bu dosya okunamadı"); } };
+  $("#xreset").onclick = () => askConfirm("Bütün ağaçlar, çelikler, kayıtlar ve fotoğraflar bu cihazdan silinecek; bildirimler de kapanır.", "Hepsini sil", async () => { if (pset().on) await pushOff(); for (const p of await IDB.all()) await IDB.del(p.id); st = { v: 1, settings: {}, trees: [], weather: null }; save(); location.hash = "#bugun"; route(); });
 }
 
 /* ---------- açılış ---------- */
@@ -1128,7 +1132,7 @@ function drawPush() {
     <label class="f" for="psrv">Sunucu adresi</label><input type="text" id="psrv" inputmode="url" autocomplete="off" placeholder="https://bonsai-push.….workers.dev" value="${esc(p.server || "")}">
     <div class="row" style="gap:10px"><div class="grow"><label class="f" for="pmo">Sabah</label><select id="pmo">${hours(5, 12, p.morning)}</select></div><div class="grow"><label class="f" for="pev">Akşam</label><select id="pev">${hours(16, 23, p.evening)}</select></div></div>
     <label class="f">Sulama hatırlatması</label>${segH("pw", { y: "Açık", n: "Kapalı" }, p.water !== false ? "y" : "n")}
-    ${p.on ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" id="ptest">Deneme bildirimi</button><button class="btn" id="pprev">Şimdi ne gelirdi?</button></div><div id="pout"></div><button class="btn ghost" id="poff" style="width:100%;margin-top:12px">Bildirimleri kapat</button>` : `<div class="btns" style="margin-top:14px"><button class="btn pri" id="pon">${ic("snow")}Bildirimleri aç</button></div>`}`;
+    ${p.on ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" id="ptest">Deneme bildirimi</button><button class="btn" id="pprev">Şimdi ne gelirdi?</button></div><div id="pout"></div><button class="btn ghost" id="poff" style="width:100%;margin-top:12px">Bildirimleri kapat</button>` : `<div class="btns eq" style="margin-top:14px"><button class="btn pri" id="pon">${ic("snow")}Bildirimleri aç</button></div>`}`;
   const seg = { pw: p.water !== false ? "y" : "n" }; bindSegs(seg);
   $("[data-seg=pw]").addEventListener("click", () => { p.water = seg.pw === "y"; save(); });
   $("#psrv").onchange = async e => { p.server = normServer(e.target.value); p.key = null; p.err = ""; save(); drawPush(); if (pServer()) { try { p.key = await pKey(); p.err = ""; save(); toast("Sunucu bulundu"); } catch (er) { p.err = er.message; save(); } drawPush(); } };
