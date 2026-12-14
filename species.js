@@ -47,7 +47,7 @@ S({ id: "trident", tr: "Üç dilli akçaağaç", en: "Trident maple", lat: "Acer
 
 S({ id: "pyracantha", tr: "Ateş dikeni (coccinea)", en: "Pyracantha coccinea / Firethorn", lat: "Pyracantha coccinea", group: "flw", place: "out",
   minC: -10, sun: "Tam güneş ya da yarı gölge", thirst: 2, level: "Kolay", repotY: [3, 4], wireDays: 30, verified: true,
-  cal: { repot: [3], prune: [2, 3], trim: [6, 7], defol: [6], wire: [5, 6, 7], feed: [4, 5, 6, 7, 8, 9], flower: [5], fruit: [9, 10, 11, 12], special: { l: "Meyve temizliği", m: [3], p: "Geçen yıldan kalan meyveleri erken baharda temizle; ağacın gücü yeni sürgüne gitsin." } },
+  cal: { repot: [3], prune: [2, 3], trim: [6, 7], defol: [6], wire: [5, 6, 7], feed: [4, 5, 6, 7, 8, 9], flower: [5], fruit: [9, 10, 11, 12, 1, 2], special: { l: "Meyve temizliği", m: [3], p: "Geçen yıldan kalan meyveleri erken baharda temizle; ağacın gücü yeni sürgüne gitsin." } },
   w: "Yazın kurumaya bırakma: fazla kuru kalırsa meyveler erken dökülür. Kışın da kontrol etmeye devam et.",
   p: "Yaşlı dalları erken baharda kes. Çiçeklenmeden sonra yeni sürgünleri şekle göre kısalt. Yaz sonunda ağır budama yapma: gelecek yılın çiçekleri geçen yılın sürgünlerinde oluşur.",
   wi: "Yeni sürgünler kolay şekil alır. İki yaşındaki dallar bile kırılgan olabilir; dikkatli tel sar. Sertleşmiş dalın yerine oturması uzun sürer.",
@@ -61,7 +61,7 @@ S({ id: "pyracantha", tr: "Ateş dikeni (coccinea)", en: "Pyracantha coccinea / 
 
 S({ id: "pyracantha_ang", tr: "Ateş dikeni (angustifolia)", en: "Pyracantha angustifolia", lat: "Pyracantha angustifolia", group: "flw", place: "out",
   minC: -2, sun: "Tam güneş ya da yarı gölge", thirst: 2, level: "Kolay", repotY: [3, 4], wireDays: 30, verified: true,
-  cal: { repot: [3], prune: [2, 3], trim: [6, 7], defol: [6], wire: [5, 6, 7], feed: [4, 5, 6, 7, 8, 9], flower: [5], fruit: [9, 10, 11, 12], special: { l: "Meyve temizliği", m: [3], p: "Geçen yıldan kalan meyveleri erken baharda temizle; ağacın gücü yeni sürgüne gitsin." } },
+  cal: { repot: [3], prune: [2, 3], trim: [6, 7], defol: [6], wire: [5, 6, 7], feed: [4, 5, 6, 7, 8, 9], flower: [5], fruit: [9, 10, 11, 12, 1, 2], special: { l: "Meyve temizliği", m: [3], p: "Geçen yıldan kalan meyveleri erken baharda temizle; ağacın gücü yeni sürgüne gitsin." } },
   w: "Yazın kurumaya bırakma: fazla kuru kalırsa meyveler erken dökülür. Kışın da kontrol etmeye devam et.",
   p: "Yaşlı dalları erken baharda kes. Çiçeklenmeden sonra yeni sürgünleri şekle göre kısalt. Yaz sonunda ağır budama yapma: gelecek yılın çiçekleri geçen yılın sürgünlerinde oluşur.",
   wi: "Yeni sürgünler kolay şekil alır. İki yaşındaki dallar bile kırılgan olabilir; dikkatli tel sar. Sertleşmiş dalın yerine oturması uzun sürer.",
