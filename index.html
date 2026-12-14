@@ -169,10 +169,12 @@ details[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
 <style>
 /* Ağaçlar */
 .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tc{background:var(--card);border-radius:var(--r);overflow:hidden;text-decoration:none;color:inherit;display:block}
+.tc{background:var(--card);border-radius:var(--r);overflow:hidden;text-decoration:none;color:inherit;display:block;position:relative}
+.tc .bdg{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--card);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.tc .bdg i{width:8px;height:8px;border-radius:50%;flex:none}
 .tc .ph{aspect-ratio:4/3;background:var(--mossbg);display:grid;place-items:center;color:var(--moss)}
 .tc .ph img{width:100%;height:100%;object-fit:cover}
-.tc .ph .ts{width:62%;height:auto}
+.tc .ph .ts{width:50%;height:auto;margin-top:22px}
 .tc .tx{padding:10px 12px 12px}
 .tc .tx b{display:block;font-size:15px;line-height:1.25}
 .tc .tx span{font-size:13px;color:var(--mute)}
@@ -602,8 +604,8 @@ function viewTrees(app) {
   let h = `<div class="top"><div><h1>Ağaçlar</h1><div class="sub">${st.trees.length} ağaç</div></div><button class="iconbtn" id="add" aria-label="Ağaç ekle">${ic("plus")}</button></div>`;
   if (!st.trees.length) h += `<div class="card"><p style="margin:0 0 12px">Henüz ağaç yok.</p><button class="btn pri" id="add2">${ic("plus")}İlk ağacını ekle</button></div>`;
   else h += `<div class="tgrid">${st.trees.map(t => { const sp = SPM[t.sp]; const ws = waterStatus(t);
-    const tag = ws.state === "dry" ? `<span class="tag clay">kurumuş olabilir</span>` : ws.state === "check" ? `<span class="tag">kuruyor</span>` : "";
-    return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div><div class="tx"><b>${esc(t.name)}</b><span>${subName(t) ? esc(subName(t)) : `<i>${esc(sp.lat.split(" /")[0])}</i>`}</span> ${tag}</div></a>`; }).join("")}</div>
+    const tag = ws.state === "dry" ? `<span class="bdg"><i style="background:var(--clay)"></i>kurumuş olabilir</span>` : ws.state === "check" ? `<span class="bdg"><i style="background:var(--sun)"></i>kuruyor</span>` : "";
+    return `<a class="tc" href="#agac-${t.id}"><div class="ph" data-cover="${t.id}">${PH}</div>${tag}<div class="tx"><b>${esc(t.name)}</b><span>${subName(t) ? esc(subName(t)) : `<i>${esc(sp.lat.split(" /")[0])}</i>`}</span></div></a>`; }).join("")}</div>
 `;
   const cs = st.cuttings || [];
   h += `<div class="sec row"><span class="grow">Çelikler${cs.length ? " · " + cs.reduce((a, c) => a + cAlive(c), 0) + " canlı" : ""}</span></div><div class="card">${cs.length ? cs.map(c => cutRow(c, true)).join("") : `<p class="small muted" style="margin:0 0 10px">Köklendirmeye çalıştığın çelikleri burada takip edebilirsin: köklenme süresi, nem kontrolü, kubbe ve don uyarıları.</p>`}<div class="btns eq" style="margin-top:${cs.length ? 12 : 0}px"><button class="btn" id="cadd">${ic("plus")}Çelik ekle</button></div></div>`;
