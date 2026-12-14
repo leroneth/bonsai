@@ -76,6 +76,8 @@ async function weather(lat, lon) {
 }
 const isoUTC = d => d.toISOString().slice(0, 10);
 const T = v => (Math.round(v) < 0 ? "−" : "") + Math.abs(Math.round(v));
+// Bildirim: iOS zaten uygulama adını ("from Bonsai") gösterir; başlık bilginin kendisi olsun, gövde başlığı tekrar etmesin.
+const msgOf = (parts, tag) => parts.length ? { title: parts[0].t, body: [parts[0].b, ...parts.slice(1).map(x => x.f)].join(" "), tag } : null;
 const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " ve " + a[a.length - 1];
 
 /* ---------- mesajlar ----------
@@ -91,22 +93,23 @@ function compose(p, w, now = Date.now()) {
   const tonight = night.length ? Math.min(...night) : d.temperature_2m_min[i0 + 1];
   // akşam
   const ev = [], frost = outs.filter(x => tonight < x.min);
-  if (frost.length) ev.push(`Bu gece ${T(tonight)}°C bekleniyor. Korumaya al: ${list(frost.map(x => x.n))}. Saksıyı rüzgârsız bir köşeye al, yere indir, etrafını sar; ısıtılan bir odaya alma.`);
+  const care = "Saksıyı rüzgârsız bir köşeye al, yere indir, etrafını sar; ısıtılan bir odaya alma.";
+  if (frost.length) ev.push({ t: `Bu gece ${T(tonight)}°C`, b: `Korumaya al: ${list(frost.map(x => x.n))}. ${care}`, f: `Bu gece ${T(tonight)}°C: ${list(frost.map(x => x.n))} korumaya al. ${care}` });
   const tmx = d.temperature_2m_max[i0 + 1];
-  if (tmx >= 32 && outs.length) ev.push(`Yarın ${T(tmx)}°C: sabah erken bak, öğleden sonra yine kontrol et.`);
-  if (ev.length) out.evening = { title: frost.length ? `Bu gece ${T(tonight)}°C` : `Yarın ${T(tmx)}°C`, body: ev.join(" "), tag: "aksam" };
+  if (tmx >= 32 && outs.length) ev.push({ t: `Yarın ${T(tmx)}°C`, b: "Sabah erken toprağa bak, öğleden sonra yine kontrol et.", f: `Yarın ${T(tmx)}°C: sabah erken bak, öğleden sonra yine kontrol et.` });
+  out.evening = msgOf(ev, "aksam");
   // sabah
   const mo = [], mx = d.temperature_2m_max[i0];
-  if (mx >= 32 && outs.length) { const mp = outs.filter(x => x.maple).map(x => x.n); mo.push(`Bugün ${T(mx)}°C: sabah ve öğleden sonra toprağa bak.${mp.length ? " " + list(mp) + " için öğleden sonra gölge." : ""}`); }
+  if (mx >= 32 && outs.length) { const mp = outs.filter(x => x.maple).map(x => x.n); const sh = mp.length ? " " + list(mp) + " için öğleden sonra gölge." : ""; mo.push({ t: `Bugün ${T(mx)}°C`, b: `Sabah ve öğleden sonra toprağa bak.${sh}`, f: `Bugün ${T(mx)}°C: sabah ve öğleden sonra toprağa bak.${sh}` }); }
   if (p.water !== false) {
     const dry = p.items.filter(x => x.k === "t" && x.lw && ratio(x, d, i0, now, off) >= .85).map(x => x.n);
-    if (dry.length) mo.push(`Kurumuş olabilir: ${list(dry)}. Toprağa parmakla bak, kuruysa sula.`);
+    if (dry.length) mo.push({ t: `Kurumuş olabilir: ${list(dry)}`, b: "Toprağa parmakla bak, kuruysa sula.", f: `Kurumuş olabilir: ${list(dry)}. Toprağa parmakla bak, kuruysa sula.` });
   }
   const cut = p.items.filter(x => x.k === "c" && x.cd && x.cd <= today).map(x => x.n);
-  if (cut.length) mo.push(`Çelikler: ${list(cut)} için toprağa bakma zamanı.`);
+  if (cut.length) mo.push({ t: "Çeliklere bak", b: `${list(cut)}: toprağı kontrol etme zamanı.`, f: `Çelikler: ${list(cut)} için toprağa bakma zamanı.` });
   const wire = p.items.filter(x => x.wd && x.wd <= today).map(x => x.n);
-  if (wire.length) mo.push(`Teli kontrol et: ${list(wire)}.`);
-  if (mo.length) out.morning = { title: mx >= 32 ? `Bugün ${T(mx)}°C` : "Bonsai: bugün", body: mo.join(" "), tag: "sabah" };
+  if (wire.length) mo.push({ t: `Teli kontrol et: ${list(wire)}`, b: "Kabuğa gömülmeye başladıysa sök.", f: `Teli kontrol et: ${list(wire)}.` });
+  out.morning = msgOf(mo, "sabah");
   return out;
 }
 // Son sulamadan beri buharlaşma × ağaç katsayısı, öğrenilmiş eşiğe oranı (uygulamadaki hesabın aynısı)
@@ -137,7 +140,7 @@ async function runAll(env, now = Date.now()) {
     if (c.hour === hours.morning && c.morning && rec.sent.m !== c.today) { todo.push(c.morning); rec.sent.m = c.today; }
     if (c.hour === hours.evening && c.evening && rec.sent.e !== c.today) { todo.push(c.evening); rec.sent.e = c.today; }
     if (!todo.length) continue;
-    const msg = todo.length === 1 ? todo[0] : { title: todo.map(t => t.title).join(" · "), body: todo.map(t => t.body).join(" "), tag: "bonsai" };
+    const msg = todo.length === 1 ? todo[0] : { title: todo[0].title, body: todo[0].body + " " + todo.slice(1).map(t => t.title + ": " + t.body).join(" "), tag: "bonsai" };
     const s = await push(env, rec.sub, { ...msg, url: "./#bugun" });
     if (s === 404 || s === 410) { await env.SUBS.delete(name); continue; }
     await env.SUBS.put(name, JSON.stringify(rec));
@@ -170,7 +173,7 @@ async function handle(req, env) {
     }
     const rec = await env.SUBS.get(id, "json"); if (!rec) return json({ error: "abonelik yok" }, 404);
     if (url.pathname === "/unsub") { await env.SUBS.delete(id); return json({ ok: true }); }
-    if (url.pathname === "/test") return json({ status: await push(env, rec.sub, { title: "Bonsai", body: "Bildirimler çalışıyor. Don, sıcak ve sulama uyarıları buraya gelecek.", tag: "test", url: "./#bugun" }) });
+    if (url.pathname === "/test") return json({ status: await push(env, rec.sub, { title: "Bildirimler çalışıyor", body: "Don, sıcak ve sulama uyarıları buraya gelecek.", tag: "test", url: "./#bugun" }) });
     if (url.pathname === "/preview") { const c = compose(rec.p, await weather(rec.p.lat, rec.p.lon)); return json(c); }
     return json({ error: "bilinmeyen" }, 404);
   }

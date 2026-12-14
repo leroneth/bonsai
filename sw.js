@@ -1,5 +1,5 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen gelir, internet yokken de açılır.
-const C = "bonsai-v2";
+const C = "bonsai-v3";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
@@ -11,7 +11,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (er) { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Bonsai", {
+  e.waitUntil(self.registration.showNotification(d.title || "Ağaçlarına bak", {
     body: d.body || "Bugün ağaçlarına bakman gereken bir şey var.", tag: d.tag || "bonsai",
     icon: "icon-192.png", badge: "icon-192.png", data: { url: d.url || "./#bugun" } }));
 });
