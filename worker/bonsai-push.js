@@ -146,6 +146,13 @@ async function runAll(env, now = Date.now()) {
 
 export default {
   async fetch(req, env) {
+    try { if (!env.SUBS) return json({ error: "KV bağlantısı yok: Worker → Settings → Bindings'te SUBS adıyla KV ekle" }, 500); return await handle(req, env); }
+    catch (e) { return json({ error: "sunucu hatası: " + (e.message || e) }, 500); }
+  },
+  async scheduled(event, env, ctx) { ctx.waitUntil(runAll(env)); },
+};
+async function handle(req, env) {
+  {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/vapid") return json({ key: (await vapid(env)).pub });
@@ -166,6 +173,5 @@ export default {
     if (url.pathname === "/test") return json({ status: await push(env, rec.sub, { title: "Bonsai", body: "Bildirimler çalışıyor. Don, sıcak ve sulama uyarıları buraya gelecek.", tag: "test", url: "./#bugun" }) });
     if (url.pathname === "/preview") { const c = compose(rec.p, await weather(rec.p.lat, rec.p.lon)); return json(c); }
     return json({ error: "bilinmeyen" }, 404);
-  },
-  async scheduled(event, env, ctx) { ctx.waitUntil(runAll(env)); },
-};
+  }
+}

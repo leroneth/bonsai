@@ -1070,7 +1070,8 @@ async function refresh(force) {
    Uygulama ağaçların özetini kendi Cloudflare Worker'ına (bonsai-push) gönderir; sunucu saat başı havaya bakıp bildirim atar. */
 const PUSH_DEFAULT = "";
 const pset = () => (st.settings.push = st.settings.push || { on: false, server: PUSH_DEFAULT, morning: 9, evening: 19, water: true });
-const pServer = () => (pset().server || "").replace(/\/+$/, "");
+const normServer = v => { v = (v || "").trim().replace(/\s+/g, ""); if (!v) return ""; if (!/^https?:\/\//i.test(v)) v = "https://" + v; return v.replace(/\/(vapid|sub|test|preview)\/?$/i, "").replace(/\/+$/, ""); };
+const pServer = () => normServer(pset().server);
 const pSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const pStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const pIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1087,6 +1088,16 @@ function pushProfile() {
     const from = m.last ? m.last.ts : parseD(c.d).getTime(); items.push({ n: cName(c), k: "c", place: c.place, min: cMin(sp), cd: dstr(new Date(from + m.gap * 864e5)), dome: !!c.dome }); }
   return { lat: st.settings.lat, lon: st.settings.lon, hours: { morning: +p.morning, evening: +p.evening }, water: p.water !== false, items };
 }
+/* Sunucudan açık anahtarı al; olmazsa nedenini Türkçe söyle */
+async function pKey() {
+  const srv = pServer(); let r;
+  try { r = await fetch(srv + "/vapid", { cache: "no-store" }); } catch (e) { throw new Error(`Sunucuya ulaşılamadı. Adres doğru mu? (${srv})`); }
+  const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) {}
+  if (!j) { const t = txt.toLowerCase(); throw new Error(t.includes("1101") || t.includes("worker threw") ? "Sunucu hata verdi (Worker exception). Büyük ihtimalle KV bağlantısı eksik: Settings → Bindings'te değişken adı tam olarak SUBS olmalı." : r.status === 404 ? `Bu adreste sunucu yok (404). Worker adresini kontrol et: ${srv}` : `Sunucu beklenen cevabı vermedi (durum ${r.status}). Kod yapıştırılıp Deploy edildi mi?`); }
+  if (j.error) throw new Error("Sunucu: " + j.error);
+  if (!j.key || !/^[A-Za-z0-9_-]{80,}$/.test(j.key)) throw new Error("Sunucudan gelen anahtar bozuk. Kodu yeniden yapıştırıp Deploy et.");
+  return j.key;
+}
 async function pPost(path, body) { const r = await fetch(pServer() + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; }
 async function pSub() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch (e) { return null; } }
 let pTimer;
@@ -1098,10 +1109,13 @@ async function pushOn() {
   if (st.settings.lat == null) return toast("Önce konumu seç");
   const perm = await Notification.requestPermission(); if (perm !== "granted") { drawPush(); return toast("Bildirim izni verilmedi"); }
   try { const reg = await navigator.serviceWorker.ready; let key = p.key;
-    if (!key) { key = (await (await fetch(pServer() + "/vapid")).json()).key; p.key = key; }
-    let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
-    await pPost("/sub", { sub: sub.toJSON(), profile: pushProfile() }); p.on = true; save(); toast("Bildirimler açıldı"); }
-  catch (e) { toast("Açılamadı: " + (e.message || "sunucuya ulaşılamadı")); }
+    if (!key) { key = await pKey(); p.key = key; save(); }
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) { try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }); }
+      catch (e) { p.key = null; save(); throw new Error("iPhone aboneliği reddetti (" + (e.name || "hata") + "). Uygulamayı ana ekrandan açtığından emin ol, kapatıp yeniden açıp tekrar dene."); } }
+    try { await pPost("/sub", { sub: sub.toJSON(), profile: pushProfile() }); } catch (e) { throw new Error("Abonelik sunucuya kaydedilemedi: " + e.message); }
+    p.on = true; p.err = ""; save(); toast("Bildirimler açıldı"); }
+  catch (e) { p.err = e.message || "Bilinmeyen hata"; save(); toast("Açılamadı, ayrıntı kartta"); }
   drawPush();
 }
 async function pushOff() { const sub = await pSub(); if (sub) { try { await pPost("/unsub", { endpoint: sub.endpoint }); } catch (e) {} try { await sub.unsubscribe(); } catch (e) {} } pset().on = false; save(); toast("Bildirimler kapatıldı"); drawPush(); }
@@ -1110,14 +1124,14 @@ function drawPush() {
   const hours = (a, b, v) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(h => `<option value="${h}" ${+v === h ? "selected" : ""}>${pad(h)}:00</option>`).join("");
   const status = !pSupported() ? (pIOS() && !pStandalone() ? "iPhone'da bildirim için uygulamayı Safari'den ana ekrana ekleyip oradan açman gerekiyor." : "Bu tarayıcı bildirim desteklemiyor.") : !pServer() ? "Sunucu adresi girilmedi." : Notification.permission === "denied" ? "Bildirim izni kapalı. iPhone Ayarlar → Bildirimler → Bonsai'den açabilirsin." : p.on ? "Açık." : "Kapalı.";
   el.innerHTML = `<h2>Bildirimler</h2><p class="small" style="margin:0 0 10px">Uygulama kapalıyken de haber verir: <b>akşam</b> o gece don bekleniyorsa hangi ağacı korumaya alacağını, ertesi gün sıcaksa; <b>sabah</b> kurumuş olabilecek ağaçları, tel ve çelik kontrollerini. Söylenecek bir şey yoksa bildirim gelmez.</p>
-    <p class="small" style="margin:0 0 12px"><b>Durum:</b> ${status}</p>
+    <p class="small" style="margin:0 0 12px"><b>Durum:</b> ${status}${p.key && !p.on ? " Sunucu bulundu." : ""}</p>${p.err ? `<div class="al clay" style="margin:0 0 12px">${ic("warn")}<div class="grow"><b>Son hata</b><p style="overflow-wrap:anywhere">${esc(p.err)}</p></div></div>` : ""}
     <label class="f" for="psrv">Sunucu adresi</label><input type="text" id="psrv" inputmode="url" autocomplete="off" placeholder="https://bonsai-push.….workers.dev" value="${esc(p.server || "")}">
     <div class="row" style="gap:10px"><div class="grow"><label class="f" for="pmo">Sabah</label><select id="pmo">${hours(5, 12, p.morning)}</select></div><div class="grow"><label class="f" for="pev">Akşam</label><select id="pev">${hours(16, 23, p.evening)}</select></div></div>
     <label class="f">Sulama hatırlatması</label>${segH("pw", { y: "Açık", n: "Kapalı" }, p.water !== false ? "y" : "n")}
     ${p.on ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" id="ptest">Deneme bildirimi</button><button class="btn" id="pprev">Şimdi ne gelirdi?</button></div><div id="pout"></div><button class="btn ghost" id="poff" style="width:100%;margin-top:12px">Bildirimleri kapat</button>` : `<div class="btns" style="margin-top:14px"><button class="btn pri" id="pon">${ic("snow")}Bildirimleri aç</button></div>`}`;
   const seg = { pw: p.water !== false ? "y" : "n" }; bindSegs(seg);
   $("[data-seg=pw]").addEventListener("click", () => { p.water = seg.pw === "y"; save(); });
-  $("#psrv").onchange = async e => { p.server = e.target.value.trim(); p.key = null; save(); drawPush(); if (pServer()) { try { p.key = (await (await fetch(pServer() + "/vapid")).json()).key; save(); toast("Sunucu bulundu"); } catch (er) { toast("Sunucuya ulaşılamadı, adresi kontrol et"); } } };
+  $("#psrv").onchange = async e => { p.server = normServer(e.target.value); p.key = null; p.err = ""; save(); drawPush(); if (pServer()) { try { p.key = await pKey(); p.err = ""; save(); toast("Sunucu bulundu"); } catch (er) { p.err = er.message; save(); } drawPush(); } };
   $("#pmo").onchange = e => { p.morning = +e.target.value; save(); }; $("#pev").onchange = e => { p.evening = +e.target.value; save(); };
   if ($("#pon")) $("#pon").onclick = pushOn; if ($("#poff")) $("#poff").onclick = pushOff;
   if ($("#ptest")) $("#ptest").onclick = async () => { const sub = await pSub(); if (!sub) return toast("Abonelik bulunamadı; kapatıp yeniden aç"); try { const j = await pPost("/test", { endpoint: sub.endpoint }); toast(j.status < 300 ? "Gönderildi, birkaç saniye içinde gelir" : "Gönderilemedi (" + j.status + ")"); } catch (e) { toast("Sunucuya ulaşılamadı"); } };
