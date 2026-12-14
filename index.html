@@ -69,6 +69,15 @@ a{color:var(--moss)}
 .btn.ghost{background:transparent;border:1px solid var(--line)}
 .btn.warn{background:var(--claybg);color:var(--clay)}
 .btn svg{width:18px;height:18px;flex:none}
+/* kayıt düğmesi: basınca küçülüp geri gelir, içinden bir halka yayılır, yazı onaya döner */
+.btn{position:relative;overflow:hidden;transition:transform .12s ease}
+.btn:active{transform:scale(.96)}
+.btn.fx{pointer-events:none;animation:pop .42s cubic-bezier(.3,1.6,.5,1)}
+.btn.fx::after{content:"";position:absolute;left:var(--fx-x,50%);top:var(--fx-y,50%);width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:color-mix(in srgb,currentColor 28%,transparent);animation:rip .6s ease-out forwards}
+.btn.fx svg{animation:tick .35s ease-out}
+@keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes rip{to{transform:scale(22);opacity:0}}
+@keyframes tick{from{transform:scale(.3) rotate(-25deg);opacity:0}}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btns.eq{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .btns.eq .btn{padding:0 10px;white-space:nowrap}
@@ -321,6 +330,14 @@ function toast(m, undo) { const t = $("#toast"); t.innerHTML = `<span></span>${u
   if (undo) t.querySelector("button").onclick = () => { undo(); t.classList.remove("on"); route(); };
   t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), undo ? 4500 : 2200); }
 /* son kaydı geri almak için öncesini sakla */
+/* Düğmeye basıldığını göster, sonra kaydı yap ve sayfayı yenile */
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function pressFx(b, label, done, ev) {
+  if (!b || b.classList.contains("fx")) return;
+  const r = b.getBoundingClientRect(); if (ev && ev.clientX) { b.style.setProperty("--fx-x", (ev.clientX - r.left) + "px"); b.style.setProperty("--fx-y", (ev.clientY - r.top) + "px"); }
+  b.style.width = r.width + "px"; b.innerHTML = `${ic("check")}${label}`; b.classList.add("fx");
+  setTimeout(done, reduced ? 120 : 520);
+}
 function snapUndo(t) { const snap = JSON.stringify(t); return () => { const i = st.trees.findIndex(x => x.id === t.id); if (i >= 0) { st.trees[i] = JSON.parse(snap); save(); } }; }
 
 /* ---------- fotoğraf deposu (IndexedDB) ---------- */
@@ -510,13 +527,20 @@ function tasksFor(t, m = curMonth()) {
 
 /* ---------- gezinme ---------- */
 const TABS = [["bugun", "Bugün", "today"], ["agaclar", "Ağaçlar", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
+let lastHash = null;
 function route() { const h = (location.hash || "#bugun").slice(1); const base = h.split("-")[0];
+  const same = h === lastHash, y = window.scrollY; lastHash = h;
   $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (base === "agac" && id === "agaclar") || (base === "tur" && id === "turler") || (base === "celik" && id === "agaclar") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
-  const app = $("#app"); window.scrollTo(0, 0);
-  if (base === "agac") return viewTree(h.slice(5));
-  if (base === "tur") return viewSpecies(h.slice(4));
-  if (base === "celik") return viewCutting(h.slice(6));
-  ({ bugun: viewToday, agaclar: viewTrees, takvim: viewCal, turler: viewSpeciesList, ayarlar: viewSettings }[base] || viewToday)(app);
+  const app = $("#app"); if (!same) window.scrollTo(0, 0);
+  // yeniden çizim sırasında sayfa boyu bir an kısalıp kaydırmayı sıfırlamasın
+  if (same) app.style.minHeight = app.offsetHeight + "px";
+  const keep = () => { if (same) { window.scrollTo(0, y); app.style.minHeight = ""; } };
+  let r;
+  if (base === "agac") r = viewTree(h.slice(5));
+  else if (base === "tur") r = viewSpecies(h.slice(4));
+  else if (base === "celik") r = viewCutting(h.slice(6));
+  else r = ({ bugun: viewToday, agaclar: viewTrees, takvim: viewCal, turler: viewSpeciesList, ayarlar: viewSettings }[base] || viewToday)(app);
+  if (r && r.then) r.then(keep); else keep();
 }
 window.addEventListener("hashchange", () => { if ($("#ov").classList.contains("on")) closeSheet(); route(); });
 
@@ -547,7 +571,7 @@ function waterRow(t) {
   if (ws.state === "noweather") txt = "Hava verisi yok: toprağı parmakla kontrol et.";
   else if (ws.state === "unknown") txt = ws.stale ? `Son sulama ${ago(ws.last.d)}. Hava yenileniyor, parmakla kontrol et.` : ws.old ? `Son sulama ${ago(ws.last.d)}: kontrol et ve kaydet.` : "Sulama kaydı yok. Sulayınca kaydet, ritmini öğrenmeye başlasın.";
   else { pct = Math.min(100, Math.round(ws.ratio * 100)); col = ws.state === "dry" ? "var(--clay)" : ws.state === "check" ? "var(--sun)" : "var(--moss)";
-    txt = (ws.state === "dry" ? "Kurumuş olabilir, hemen kontrol et" : ws.state === "check" ? "Kurumaya yaklaşıyor, kontrol et" : "Muhtemelen hâlâ nemli") + ` · son sulama ${ago(ws.last.d)}`;
+    txt = (ws.state === "dry" ? "Kurumuş olabilir, hemen kontrol et" : ws.state === "check" ? "Kurumaya yaklaşıyor, kontrol et" : "Muhtemelen hâlâ nemli") + ` · ${nw(`son sulama ${ago(ws.last.d)}`)}`;
     if (ws.checkedToday) txt += " · bugün kontrol edildi"; if (ws.rain) txt += ` · ${Math.round(ws.rain.mm)} mm yağmur hesaba katıldı, yine de bak`; }
   let fq = ws.state !== "noweather" ? freqText(t, ws) : ""; if ((ws.state === "check" || ws.state === "dry") && !fq.includes("iki kez")) fq = "";
   return `<div class="wt"><a class="av" href="#agac-${t.id}" data-cover="${t.id}">${PH}</a><div class="grow"><div class="row"><span class="nm grow">${esc(t.name)}</span><span class="tiny muted">${esc(subName(t))}</span></div>
@@ -578,9 +602,9 @@ function viewToday(app) {
 }
 function taskRow(x) { return `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns eq" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
 function bindToday() {
-  document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { const t = tree(b.dataset.w), u = snapUndo(t); logWater(t, "water"); toast(`${t.name}: sulandı`, u); route(); });
-  document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const t = tree(b.dataset.c), u = snapUndo(t); logWater(t, "check"); toast(`${t.name}: kontrol edildi`, u); route(); });
-  document.querySelectorAll("[data-wc]").forEach(b => b.onclick = () => { const t = tree(b.dataset.wc), u = snapUndo(t); addLog(t, { type: "wirecheck" }); toast("Tel kontrolü kaydedildi", u); route(); });
+  document.querySelectorAll("[data-w]").forEach(b => b.onclick = e => pressFx(b, "Sulandı", () => { const t = tree(b.dataset.w), u = snapUndo(t); logWater(t, "water"); toast(`${t.name}: sulandı`, u); route(); }, e));
+  document.querySelectorAll("[data-c]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const t = tree(b.dataset.c), u = snapUndo(t); logWater(t, "check"); toast(`${t.name}: kontrol edildi`, u); route(); }, e));
+  document.querySelectorAll("[data-wc]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const t = tree(b.dataset.wc), u = snapUndo(t); addLog(t, { type: "wirecheck" }); toast("Tel kontrolü kaydedildi", u); route(); }, e));
   document.querySelectorAll("[data-uw]").forEach(b => b.onclick = () => { const [id, w] = b.dataset.uw.split("|"), t = tree(id), u = snapUndo(t); addLog(t, { type: "unwire", wire: w }); toast("Tel söküldü", u); route(); });
   document.querySelectorAll("[data-balc]").forEach(b => b.onclick = () => { tree(b.dataset.balc).balconyOk = true; save(); route(); });
   const ob = $("#obadd"); if (ob) ob.onclick = () => { const now = today(); [["trident", "Trident"], ["pyracantha", "Pyracantha"], ["juniper", "Ardıç"]].forEach(([sp, n]) => st.trees.push(newTree(sp, n))); save(); toast("3 ağaç eklendi"); location.hash = "#agaclar"; };
@@ -714,7 +738,7 @@ async function viewTree(id) {
   <div class="sec">Topluluğa sor</div><div class="card"><p class="small muted" style="margin:0 0 10px">r/Bonsai'de ilk sorulan şey konumun, ağacın geçmişi ve fotoğraf. Hepsini tek metinde hazırlar.</p><button class="btn" id="treddit">${ic("copy")}r/Bonsai sorusu hazırla</button></div>`;
   app.innerHTML = h;
   $("#ted").onclick = () => editTree(id); $("#tlog").onclick = () => logSheet(id);
-  $("#tw").onclick = () => { const u = snapUndo(t); logWater(t, "water"); toast("Sulandı", u); route(); };
+  $("#tw").onclick = e => pressFx($("#tw"), "Sulandı", () => { const u = snapUndo(t); logWater(t, "water"); toast("Sulandı", u); route(); }, e);
   $("#tcam").onclick = () => camera(t, last);
   if ($("#tcmp")) $("#tcmp").onclick = () => compare(photos); if ($("#ttl")) $("#ttl").onclick = () => timelapse(photos);
   $("#treddit").onclick = () => redditPost(t);
@@ -881,8 +905,8 @@ function cAddLog(c, o) { c.logs = c.logs || []; const d = o.d || today(); c.logs
   save(); }
 function snapCut(c) { const snap = JSON.stringify(c); return () => { const i = st.cuttings.findIndex(x => x.id === c.id); if (i >= 0) { st.cuttings[i] = JSON.parse(snap); save(); } }; }
 function bindCutRows() {
-  document.querySelectorAll("[data-cw]").forEach(b => b.onclick = () => { const c = cut(b.dataset.cw), u = snapCut(c); cAddLog(c, { type: "water" }); toast(`${cName(c)}: sulandı`, u); route(); });
-  document.querySelectorAll("[data-cc]").forEach(b => b.onclick = () => { const c = cut(b.dataset.cc), u = snapCut(c); cAddLog(c, { type: "check" }); toast(`${cName(c)}: kontrol edildi`, u); route(); });
+  document.querySelectorAll("[data-cw]").forEach(b => b.onclick = e => pressFx(b, "Sulandı", () => { const c = cut(b.dataset.cw), u = snapCut(c); cAddLog(c, { type: "water" }); toast(`${cName(c)}: sulandı`, u); route(); }, e));
+  document.querySelectorAll("[data-cc]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const c = cut(b.dataset.cc), u = snapCut(c); cAddLog(c, { type: "check" }); toast(`${cName(c)}: kontrol edildi`, u); route(); }, e));
 }
 function editCutting(id, presetSp) {
   st.cuttings = st.cuttings || []; const c0 = id ? cut(id) : null, f = c0 ? { ...c0 } : newCutting(); if (presetSp) f.sp = presetSp;
@@ -1153,6 +1177,7 @@ function drawPush() {
   if ($("#pprev")) $("#pprev").onclick = async () => { const sub = await pSub(); if (!sub) return; await pushSync(); try { const j = await pPost("/preview", { endpoint: sub.endpoint });
     $("#pout").innerHTML = `<div class="task info" style="margin-top:12px"><div class="ti">${ic("sun")}</div><div><b>Sabah ${pad(p.morning)}:00</b><p>${j.morning ? `<b style="color:var(--ink)">${esc(j.morning.title)}</b><br>${esc(j.morning.body)}` : "Söylenecek bir şey yok, bildirim gelmez."}</p></div></div><div class="task info"><div class="ti">${ic("snow")}</div><div><b>Akşam ${pad(p.evening)}:00</b><p>${j.evening ? `<b style="color:var(--ink)">${esc(j.evening.title)}</b><br>${esc(j.evening.body)}` : "Söylenecek bir şey yok, bildirim gelmez."}</p></div></div>`; } catch (e) { toast("Sunucuya ulaşılamadı"); } };
 }
+document.addEventListener("touchstart", () => {}, { passive: true }); // iOS'ta :active basma hissi için
 route(); refresh(false);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
