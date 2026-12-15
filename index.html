@@ -163,7 +163,11 @@ label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .qr{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.qr:first-child{border-top:0;padding-top:2px}
 .qr .nm{font-weight:700;color:inherit;text-decoration:none;display:block}.qr .st{font-size:13px;color:var(--mute);line-height:1.35;margin-top:1px}
 .qr .meter{height:4px;margin:7px 0 0}.qr .av{width:44px;height:44px}
-.btn.qb{flex:none;min-height:42px;padding:0 14px;font-size:14px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.btn.qb.done{background:light-dark(#e3ecdc,#26331f);color:var(--moss);border-color:transparent}
+.btn.qb{transition:transform .12s ease,background-color .25s,color .25s}
+.qr.just .st,.qr.just .meter{animation:fadein .35s ease-out}
+@keyframes fadein{from{opacity:0}}
+.btn.qb{flex:none;min-width:116px;justify-content:center;min-height:42px;padding:0 14px;font-size:14px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .btn.holding::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,currentColor 22%,transparent);transform-origin:left;animation:hold .48s linear forwards}
 @keyframes hold{from{transform:scaleX(0)}}
 .hint{margin:10px 0 0}.rulef{font-size:13px;color:var(--mute);margin:22px 6px 6px;text-wrap:pretty}.rulef b{color:var(--ink)}
@@ -401,7 +405,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function pressFx(b, label, done, ev) {
   if (!b || b.classList.contains("fx")) return;
   const r = b.getBoundingClientRect(); if (ev && ev.clientX) { b.style.setProperty("--fx-x", (ev.clientX - r.left) + "px"); b.style.setProperty("--fx-y", (ev.clientY - r.top) + "px"); }
-  b.style.width = r.width + "px"; b.innerHTML = `${ic("check")}${label}`; b.classList.add("fx");
+  b.style.width = r.width + "px"; b.innerHTML = `${ic("check")}${label}`; b.classList.add("fx"); if (b.classList.contains("qb")) { b.classList.remove("pri"); b.classList.add("done"); }
   setTimeout(done, reduced ? 120 : 520);
 }
 /* Dokun: sulandı. Basılı tut: baktım, gerek yoktu. Basılı tutarken düğme soldan dolar. */
@@ -412,6 +416,13 @@ function bindHold(b, tap, hold) {
   ["pointerup", "pointerleave", "pointercancel"].forEach(t => b.addEventListener(t, end));
   b.addEventListener("contextmenu", e => e.preventDefault());
   b.onclick = e => { if (held) { e.preventDefault(); held = false; return; } end(); tap(e); };
+}
+/* Kayıttan sonra yeniden çiz; satır boyu değişiyorsa zıplamasın, yumuşakça uzayıp kısalsın */
+function doneRoute(id, b) {
+  const old = b.closest(".qr")?.offsetHeight; justDone = id; route(); justDone = null;
+  const row = document.querySelector(".qr.just"); if (!row || !old || reduced) return;
+  const nh = row.offsetHeight; if (Math.abs(nh - old) < 2) return;
+  row.style.overflow = "hidden"; row.animate([{ height: old + "px" }, { height: nh + "px" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => row.style.overflow = "";
 }
 function snapUndo(t) { const snap = JSON.stringify(t); return () => { const i = st.trees.findIndex(x => x.id === t.id); if (i >= 0) { st.trees[i] = JSON.parse(snap); save(); } }; }
 
@@ -603,8 +614,9 @@ function tasksFor(t, m = curMonth()) {
 /* ---------- gezinme ---------- */
 const TABS = [["bugun", "Bugün", "today"], ["agaclar", "Ağaçlar", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
 let lastHash = null;
+let routeSame = false, qOrder = null, justDone = null;
 function route() { const h = (location.hash || "#bugun").slice(1); const base = h.split("-")[0];
-  const same = h === lastHash, y = window.scrollY; lastHash = h;
+  const same = h === lastHash, y = window.scrollY; lastHash = h; routeSame = same;
   $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (base === "agac" && id === "agaclar") || (base === "tur" && id === "turler") || (base === "celik" && id === "agaclar") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
   const app = $("#app"); if (!same) window.scrollTo(0, 0);
   // yeniden çizim sırasında sayfa boyu bir an kısalıp kaydırmayı sıfırlamasın
@@ -650,9 +662,11 @@ function waterRow(t) {
     st0 = ws.state === "dry" ? `<b style="color:var(--clay)">Kurumuş olabilir</b><br>${last}` : ws.state === "check" ? `<b style="color:var(--sun)">Kuruyor</b><br>${last}` : nw(`Nemli · son sulama ${ago(ws.last.d)}`);
     if (ws.checkedToday) st0 += " · bugün baktın"; if (ws.rain) st0 += " · " + nw("yağmur yağdı, yine bak"); }
   if (ws.state !== "noweather" && freqText(t, ws).includes("iki kez")) st0 += " · " + nw("bugün iki kez bak");
-  const urgent = ws.state === "dry" || ws.state === "check";
-  return `<div class="qr"><a class="av" href="#agac-${t.id}" data-cover="${t.id}">${treeArt(t.sp)}</a><div class="grow"><a class="nm" href="#agac-${t.id}">${esc(t.name)}</a><div class="st">${st0}</div>${urgent ? `<div class="meter"><i style="width:${Math.max(4, pct)}%;background:${col}"></i></div>` : ""}</div>
-    <button class="btn qb ${urgent ? "pri" : ""}" data-w="${t.id}">${ic("drop")}Suladım</button></div>`;
+  const td = today(), done = ws.last && ws.last.d === td && !ws.checkedToday ? "Sulandı" : ws.checkedToday ? "Baktın" : "";
+  const urgent = !done && (ws.state === "dry" || ws.state === "check");
+  const just = justDone === t.id ? " just" : "";
+  return `<div class="qr${just}"><a class="av" href="#agac-${t.id}" data-cover="${t.id}">${treeArt(t.sp)}</a><div class="grow"><a class="nm" href="#agac-${t.id}">${esc(t.name)}</a><div class="st">${st0}</div>${urgent ? `<div class="meter"><i style="width:${Math.max(4, pct)}%;background:${col}"></i></div>` : ""}</div>
+    <button class="btn qb ${done ? "done" : urgent ? "pri" : ""}" data-w="${t.id}">${done ? ic("check") + done : ic("drop") + "Suladım"}</button></div>`;
 }
 function viewToday(app) {
   const s = st.settings, td = new Date();
@@ -661,8 +675,8 @@ function viewToday(app) {
   if (s.lat == null || !st.trees.length) h += onboarding();
   const al = [...alerts(), ...cutAlerts()];
   if (st.trees.length || (st.cuttings || []).length) {
-    const ws = st.trees.map(t => waterStatus(t).state), nT = ws.filter(x => x === "dry" || x === "check").length;
-    const nC = (st.cuttings || []).filter(c => cAlive(c) && cMoist(c).state === "due").length;
+    const ws = st.trees.map(t => waterStatus(t)), nT = ws.filter(w => (w.state === "dry" || w.state === "check") && !w.checkedToday && !(w.last && w.last.d === today())).length;
+    const nC = (st.cuttings || []).filter(c => { const m = cAlive(c) && cMoist(c); return m && m.state === "due" && !(m.last && m.last.d === today()); }).length;
     const parts = [nT ? `${nT} ağaca` : "", nC ? `${nC} çeliğe` : ""].filter(Boolean);
     const head = parts.length ? `${parts.join(", ")} bak` : al.length ? "Dikkat gereken bir şey var" : "Her şey yolunda";
     const sub = al.length ? `${al[0].h}${al.length > 1 ? ` · ${al.length - 1} uyarı daha` : ""}` : parts.length ? "Toprağa parmakla bak, kuruysa sula." : "Topraklar nemli görünüyor; bir göz atman yeter.";
@@ -675,7 +689,11 @@ function viewToday(app) {
   else if (s.lat != null) h += wErr ? `<div class="card"><div class="row"><span class="grow small">Hava durumu alınamadı. İnternet bağlantını kontrol et; bu arada toprağı parmakla kontrol et.</span><button class="btn" id="wretry">Tekrar dene</button></div></div>` : `<div class="card muted small">Hava durumu alınıyor…</div>`;
   if (al.length) h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${a.k === "balc" ? `<button class="btn ghost" style="margin-top:8px;min-height:36px" data-balc="${a.t.id}">Güneş alıyor, gizle</button>` : ""}</div></div>`).join("");
   if (st.trees.length) {
-    const sorted = [...st.trees].sort((a, b) => WORDER[waterStatus(a).state] - WORDER[waterStatus(b).state]);
+    // Aynı ekranda yeniden çizerken sıra sabit kalsın: suladığın ağaç listenin sonuna zıplamasın
+    const wo = t => { const w = waterStatus(t); return (w.last && w.last.d === today()) || w.checkedToday ? 3.5 : WORDER[w.state]; };
+    let sorted = [...st.trees].sort((a, b) => wo(a) - wo(b));
+    if (routeSame && qOrder) { const ix = id => { const i = qOrder.indexOf(id); return i < 0 ? 1e3 : i; }; sorted = [...st.trees].sort((a, b) => ix(a.id) - ix(b.id)); }
+    qOrder = sorted.map(t => t.id);
     h += `<div class="sec">Su</div><div class="card">${sorted.map(waterRow).join("")}<p class="tiny muted hint">Bakıp gerek görmediysen düğmeye basılı tut.</p></div>`;
     const all = st.trees.flatMap(t => tasksFor(t).map(x => ({ ...x, t })));
     const doL = all.filter(x => x.s !== "info"), info = all.filter(x => x.s === "info");
@@ -690,8 +708,8 @@ function viewToday(app) {
 function taskRow(x) { return `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns eq" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
 function bindToday() {
   document.querySelectorAll("[data-w]").forEach(b => { const t = tree(b.dataset.w);
-    bindHold(b, e => pressFx(b, "Sulandı", () => { const u = snapUndo(t); logWater(t, "water"); toast(`${t.name}: sulandı`, u); route(); }, e),
-      e => pressFx(b, "Baktım", () => { const u = snapUndo(t); logWater(t, "check"); toast(`${t.name}: baktın, gerek yoktu`, u); route(); }, e)); });
+    bindHold(b, e => pressFx(b, "Sulandı", () => { const u = snapUndo(t); logWater(t, "water"); toast(`${t.name}: sulandı`, u); doneRoute(t.id, b); }, e),
+      e => pressFx(b, "Baktın", () => { const u = snapUndo(t); logWater(t, "check"); toast(`${t.name}: baktın, gerek yoktu`, u); doneRoute(t.id, b); }, e)); });
   document.querySelectorAll("[data-wc]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const t = tree(b.dataset.wc), u = snapUndo(t); addLog(t, { type: "wirecheck" }); toast("Tel kontrolü kaydedildi", u); route(); }, e));
   document.querySelectorAll("[data-uw]").forEach(b => b.onclick = () => { const [id, w] = b.dataset.uw.split("|"), t = tree(id), u = snapUndo(t); addLog(t, { type: "unwire", wire: w }); toast("Tel söküldü", u); route(); });
   document.querySelectorAll("[data-balc]").forEach(b => b.onclick = () => { tree(b.dataset.balc).balconyOk = true; save(); route(); });
@@ -985,11 +1003,11 @@ function cutAlerts() {
 }
 function cutRow(c, link) {
   if (!cAlive(c)) { const pr = (c.promoted || []).length; return `<div class="qr"><a class="av" href="#celik-${c.id}">${CPH}</a><div class="grow"><a class="nm" href="#celik-${c.id}">${esc(cName(c))}</a><div class="st">Tamamlandı${pr ? " · " + nw(`${pr} ağaca çevrildi`) : ""}${c.dead ? " · " + nw(`${c.dead} kayıp`) : ""}</div></div></div>`; }
-  const m = cMoist(c), g = cStage(c), due = m.state === "due";
+  const m = cMoist(c), g = cStage(c), dn = m.last && m.last.d === today() ? (m.last.type === "water" ? "Sulandı" : "Baktın") : "", due = !dn && m.state === "due";
   const mt = m.state === "unknown" ? nw("kayıt yok") : due ? `<b style="color:var(--clay)">toprağa bak</b>` : m.state === "check" ? `<b style="color:var(--sun)">yakında bak</b>` : nw(`son ${ago(m.last.d)}`);
-  return `<div class="qr"><a class="av" href="#celik-${c.id}" data-cover="${c.id}">${CPH}</a><div class="grow"><a class="nm" href="#celik-${c.id}">${esc(cName(c))}</a>
+  return `<div class="qr${justDone === c.id ? " just" : ""}"><a class="av" href="#celik-${c.id}" data-cover="${c.id}">${CPH}</a><div class="grow"><a class="nm" href="#celik-${c.id}">${esc(cName(c))}</a>
     <div class="st">${nw(`${cAlive(c)} adet`)}${c.rooted ? " · " + nw(`${c.rooted} köklü`) : ""} · ${nw(`${Math.floor(g.w)}. hafta`)} · ${mt}${c.dome ? " · " + nw("kubbe altında") : ""}</div></div>
-    <button class="btn qb ${due ? "pri" : ""}" data-cw="${c.id}">${ic("drop")}Suladım</button></div>`;
+    <button class="btn qb ${dn ? "done" : due ? "pri" : ""}" data-cw="${c.id}">${dn ? ic("check") + dn : ic("drop") + "Suladım"}</button></div>`;
 }
 function cAddLog(c, o) { c.logs = c.logs || []; const d = o.d || today(); c.logs.push({ id: uid(), d, ts: d === today() ? Date.now() : parseD(d).getTime() + 12 * 3600e3, type: o.type, note: o.note || "" });
   if (o.type === "roots") c.rooted = Math.min(cAlive(c), (c.rooted || 0) + (o.n || 1));
@@ -999,8 +1017,8 @@ function cAddLog(c, o) { c.logs = c.logs || []; const d = o.d || today(); c.logs
 function snapCut(c) { const snap = JSON.stringify(c); return () => { const i = st.cuttings.findIndex(x => x.id === c.id); if (i >= 0) { st.cuttings[i] = JSON.parse(snap); save(); } }; }
 function bindCutRows() {
   document.querySelectorAll("[data-cw]").forEach(b => { const c = cut(b.dataset.cw);
-    bindHold(b, e => pressFx(b, "Sulandı", () => { const u = snapCut(c); cAddLog(c, { type: "water" }); toast(`${cName(c)}: sulandı`, u); route(); }, e),
-      e => pressFx(b, "Baktım", () => { const u = snapCut(c); cAddLog(c, { type: "check" }); toast(`${cName(c)}: baktın, gerek yoktu`, u); route(); }, e)); });
+    bindHold(b, e => pressFx(b, "Sulandı", () => { const u = snapCut(c); cAddLog(c, { type: "water" }); toast(`${cName(c)}: sulandı`, u); doneRoute(c.id, b); }, e),
+      e => pressFx(b, "Baktın", () => { const u = snapCut(c); cAddLog(c, { type: "check" }); toast(`${cName(c)}: baktın, gerek yoktu`, u); doneRoute(c.id, b); }, e)); });
   document.querySelectorAll("[data-cc]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const c = cut(b.dataset.cc), u = snapCut(c); cAddLog(c, { type: "check" }); toast(`${cName(c)}: kontrol edildi`, u); route(); }, e));
 }
 function editCutting(id, presetSp) {
