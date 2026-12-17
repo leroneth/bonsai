@@ -1,4 +1,5 @@
-"""Bonsai uygulaması arka planı: huzurlu bir Japon bahçesi, mevsime ve gündüz/geceye göre.
+"""BULANIKLIK: uygulamaya giren dosyalar bu çıktının σ=24 px Gauss bulanık, 402 px genişlikte halidir.
+Bonsai uygulaması arka planı: huzurlu bir Japon bahçesi, mevsime ve gündüz/geceye göre.
 Katmanlar uzaktan yakına çizilir; uzak katmanlar sise karışır ve bulanır (hava perspektifi).
 Kullanım: python3 scene.py <mevsim> <day|night> <çıktı.webp>
 """
