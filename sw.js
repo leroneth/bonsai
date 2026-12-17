@@ -1,5 +1,5 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen gelir, internet yokken de açılır.
-const C = "bonsai-v9";
+const C = "bonsai-v10";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
