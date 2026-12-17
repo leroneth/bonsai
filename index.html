@@ -6,7 +6,7 @@
 <title>Bonsai</title>
 <meta name="description" content="Bonsai ağaçlarının bakımını hava durumuna göre takip eden kişisel uygulama.">
 <meta name="theme-color" content="#ebe6da" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141410" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#11141c" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -33,15 +33,14 @@
    tek vurgu zinober (shu) mühür. Başlıklar Shippori Mincho (Türkçe harfler eklendi), metin Figtree.
    LAYOUT: tek sütun, telefon önce; bol boşluk (ma); alt gezinme buzlu cam. */
 :root{color-scheme:light dark;
---bg:light-dark(#ebe6da,#141410);--card:light-dark(rgba(251,249,243,.66),rgba(39,38,32,.6));--solid:light-dark(#f7f4ec,#23221d);--card2:light-dark(rgba(92,78,55,.075),rgba(236,230,216,.075));
+--bg:light-dark(#ebe6da,#11141c);--card:light-dark(rgba(251,249,243,.72),rgba(30,31,38,.66));--solid:light-dark(#f7f4ec,#1e2029);--card2:light-dark(rgba(92,78,55,.075),rgba(236,230,216,.075));
 --ink:light-dark(#2a2621,#ece6d8);--mute:light-dark(#787064,#a39c8d);--line:light-dark(rgba(42,38,33,.1),rgba(236,230,216,.1));
 --moss:light-dark(#4b6a3b,#a6bd89);--mossbg:light-dark(#dfe3d0,#262f22);--clay:light-dark(#a3482a,#e48c64);--claybg:light-dark(#efdccf,#3a2419);
 --frost:light-dark(#3a5979,#a0b9d4);--frostbg:light-dark(#dbe2e8,#1d2732);--sun:light-dark(#9c7116,#ddb65f);--sunbg:light-dark(#eee1c4,#342b17);
 --shu:light-dark(#b93d28,#d85a43);--edge:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.06));
 --shadow:light-dark(0 1px 1px rgba(70,55,30,.04),0 1px 1px rgba(0,0,0,.2)),light-dark(0 10px 28px -16px rgba(70,55,30,.28),0 12px 28px -14px rgba(0,0,0,.5));
 --glass:blur(18px) saturate(1.3);
---rake:light-dark(rgba(112,96,70,.2),rgba(0,0,0,.5));--rakehi:light-dark(rgba(255,255,255,.62),rgba(236,230,216,.075));
---washi:light-dark(.5,.14);
+
 --r:18px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -61,12 +60,7 @@ a{color:var(--moss)}
 </style>
 </head>
 <body>
-<div class="niwa" aria-hidden="true"><svg viewBox="0 0 400 900" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg">
-<defs><mask id="nm"><rect width="400" height="900" fill="#fff"/><circle cx="440" cy="150" r="245"/><circle cx="-40" cy="700" r="175"/></mask>
-<filter id="nw" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .28  0 0 0 -1.2 .95"/></filter></defs>
-<g fill="none" stroke-width="1.3"><g stroke="var(--rakehi)" transform="translate(0 1.6)"><path mask="url(#nm)" d="M0 6H400 M0 16H400 M0 26H400 M0 36H400 M0 46H400 M0 56H400 M0 66H400 M0 76H400 M0 86H400 M0 96H400 M0 106H400 M0 116H400 M0 126H400 M0 136H400 M0 146H400 M0 156H400 M0 166H400 M0 176H400 M0 186H400 M0 196H400 M0 206H400 M0 216H400 M0 226H400 M0 236H400 M0 246H400 M0 256H400 M0 266H400 M0 276H400 M0 286H400 M0 296H400 M0 306H400 M0 316H400 M0 326H400 M0 336H400 M0 346H400 M0 356H400 M0 366H400 M0 376H400 M0 386H400 M0 396H400 M0 406H400 M0 416H400 M0 426H400 M0 436H400 M0 446H400 M0 456H400 M0 466H400 M0 476H400 M0 486H400 M0 496H400 M0 506H400 M0 516H400 M0 526H400 M0 536H400 M0 546H400 M0 556H400 M0 566H400 M0 576H400 M0 586H400 M0 596H400 M0 606H400 M0 616H400 M0 626H400 M0 636H400 M0 646H400 M0 656H400 M0 666H400 M0 676H400 M0 686H400 M0 696H400 M0 706H400 M0 716H400 M0 726H400 M0 736H400 M0 746H400 M0 756H400 M0 766H400 M0 776H400 M0 786H400 M0 796H400 M0 806H400 M0 816H400 M0 826H400 M0 836H400 M0 846H400 M0 856H400 M0 866H400 M0 876H400 M0 886H400 M0 896H400"/><path d="M380 150a60 60 0 1 0 120 0a60 60 0 1 0 -120 0 M370 150a70 70 0 1 0 140 0a70 70 0 1 0 -140 0 M360 150a80 80 0 1 0 160 0a80 80 0 1 0 -160 0 M350 150a90 90 0 1 0 180 0a90 90 0 1 0 -180 0 M340 150a100 100 0 1 0 200 0a100 100 0 1 0 -200 0 M330 150a110 110 0 1 0 220 0a110 110 0 1 0 -220 0 M320 150a120 120 0 1 0 240 0a120 120 0 1 0 -240 0 M310 150a130 130 0 1 0 260 0a130 130 0 1 0 -260 0 M300 150a140 140 0 1 0 280 0a140 140 0 1 0 -280 0 M290 150a150 150 0 1 0 300 0a150 150 0 1 0 -300 0 M280 150a160 160 0 1 0 320 0a160 160 0 1 0 -320 0 M270 150a170 170 0 1 0 340 0a170 170 0 1 0 -340 0 M260 150a180 180 0 1 0 360 0a180 180 0 1 0 -360 0 M250 150a190 190 0 1 0 380 0a190 190 0 1 0 -380 0 M240 150a200 200 0 1 0 400 0a200 200 0 1 0 -400 0 M230 150a210 210 0 1 0 420 0a210 210 0 1 0 -420 0 M220 150a220 220 0 1 0 440 0a220 220 0 1 0 -440 0 M210 150a230 230 0 1 0 460 0a230 230 0 1 0 -460 0 M200 150a240 240 0 1 0 480 0a240 240 0 1 0 -480 0 M-100 700a60 60 0 1 0 120 0a60 60 0 1 0 -120 0 M-110 700a70 70 0 1 0 140 0a70 70 0 1 0 -140 0 M-120 700a80 80 0 1 0 160 0a80 80 0 1 0 -160 0 M-130 700a90 90 0 1 0 180 0a90 90 0 1 0 -180 0 M-140 700a100 100 0 1 0 200 0a100 100 0 1 0 -200 0 M-150 700a110 110 0 1 0 220 0a110 110 0 1 0 -220 0 M-160 700a120 120 0 1 0 240 0a120 120 0 1 0 -240 0 M-170 700a130 130 0 1 0 260 0a130 130 0 1 0 -260 0 M-180 700a140 140 0 1 0 280 0a140 140 0 1 0 -280 0 M-190 700a150 150 0 1 0 300 0a150 150 0 1 0 -300 0 M-200 700a160 160 0 1 0 320 0a160 160 0 1 0 -320 0 M-210 700a170 170 0 1 0 340 0a170 170 0 1 0 -340 0"/></g>
-<g stroke="var(--rake)"><path mask="url(#nm)" d="M0 6H400 M0 16H400 M0 26H400 M0 36H400 M0 46H400 M0 56H400 M0 66H400 M0 76H400 M0 86H400 M0 96H400 M0 106H400 M0 116H400 M0 126H400 M0 136H400 M0 146H400 M0 156H400 M0 166H400 M0 176H400 M0 186H400 M0 196H400 M0 206H400 M0 216H400 M0 226H400 M0 236H400 M0 246H400 M0 256H400 M0 266H400 M0 276H400 M0 286H400 M0 296H400 M0 306H400 M0 316H400 M0 326H400 M0 336H400 M0 346H400 M0 356H400 M0 366H400 M0 376H400 M0 386H400 M0 396H400 M0 406H400 M0 416H400 M0 426H400 M0 436H400 M0 446H400 M0 456H400 M0 466H400 M0 476H400 M0 486H400 M0 496H400 M0 506H400 M0 516H400 M0 526H400 M0 536H400 M0 546H400 M0 556H400 M0 566H400 M0 576H400 M0 586H400 M0 596H400 M0 606H400 M0 616H400 M0 626H400 M0 636H400 M0 646H400 M0 656H400 M0 666H400 M0 676H400 M0 686H400 M0 696H400 M0 706H400 M0 716H400 M0 726H400 M0 736H400 M0 746H400 M0 756H400 M0 766H400 M0 776H400 M0 786H400 M0 796H400 M0 806H400 M0 816H400 M0 826H400 M0 836H400 M0 846H400 M0 856H400 M0 866H400 M0 876H400 M0 886H400 M0 896H400"/><path d="M380 150a60 60 0 1 0 120 0a60 60 0 1 0 -120 0 M370 150a70 70 0 1 0 140 0a70 70 0 1 0 -140 0 M360 150a80 80 0 1 0 160 0a80 80 0 1 0 -160 0 M350 150a90 90 0 1 0 180 0a90 90 0 1 0 -180 0 M340 150a100 100 0 1 0 200 0a100 100 0 1 0 -200 0 M330 150a110 110 0 1 0 220 0a110 110 0 1 0 -220 0 M320 150a120 120 0 1 0 240 0a120 120 0 1 0 -240 0 M310 150a130 130 0 1 0 260 0a130 130 0 1 0 -260 0 M300 150a140 140 0 1 0 280 0a140 140 0 1 0 -280 0 M290 150a150 150 0 1 0 300 0a150 150 0 1 0 -300 0 M280 150a160 160 0 1 0 320 0a160 160 0 1 0 -320 0 M270 150a170 170 0 1 0 340 0a170 170 0 1 0 -340 0 M260 150a180 180 0 1 0 360 0a180 180 0 1 0 -360 0 M250 150a190 190 0 1 0 380 0a190 190 0 1 0 -380 0 M240 150a200 200 0 1 0 400 0a200 200 0 1 0 -400 0 M230 150a210 210 0 1 0 420 0a210 210 0 1 0 -420 0 M220 150a220 220 0 1 0 440 0a220 220 0 1 0 -440 0 M210 150a230 230 0 1 0 460 0a230 230 0 1 0 -460 0 M200 150a240 240 0 1 0 480 0a240 240 0 1 0 -480 0 M-100 700a60 60 0 1 0 120 0a60 60 0 1 0 -120 0 M-110 700a70 70 0 1 0 140 0a70 70 0 1 0 -140 0 M-120 700a80 80 0 1 0 160 0a80 80 0 1 0 -160 0 M-130 700a90 90 0 1 0 180 0a90 90 0 1 0 -180 0 M-140 700a100 100 0 1 0 200 0a100 100 0 1 0 -200 0 M-150 700a110 110 0 1 0 220 0a110 110 0 1 0 -220 0 M-160 700a120 120 0 1 0 240 0a120 120 0 1 0 -240 0 M-170 700a130 130 0 1 0 260 0a130 130 0 1 0 -260 0 M-180 700a140 140 0 1 0 280 0a140 140 0 1 0 -280 0 M-190 700a150 150 0 1 0 300 0a150 150 0 1 0 -300 0 M-200 700a160 160 0 1 0 320 0a160 160 0 1 0 -320 0 M-210 700a170 170 0 1 0 340 0a170 170 0 1 0 -340 0"/></g></g>
-<rect width="400" height="900" filter="url(#nw)" style="opacity:var(--washi)"/></svg></div>
+<div class="niwa" aria-hidden="true"></div>
 
 <style>
 .app{max-width:600px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 96px)}
@@ -327,8 +321,14 @@ pre.out{white-space:pre-wrap;background:var(--card2);border-radius:14px;padding:
 
 <style>
 /* ---------- Bahçe teması: en sonda durur, yukarıdaki temel stilleri boyar ---------- */
-.niwa{position:fixed;inset:0;z-index:-1;pointer-events:none}
-.niwa svg{width:100%;height:100%;display:block}
+.niwa{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg) var(--scene-d,none) center top/cover no-repeat}
+.niwa::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 34%,transparent),transparent 26%)}
+:root[data-season=spring]{--scene-d:url(scenes/spring-day.webp);--scene-n:url(scenes/spring-night.webp)}
+:root[data-season=summer]{--scene-d:url(scenes/summer-day.webp);--scene-n:url(scenes/summer-night.webp)}
+:root[data-season=autumn]{--scene-d:url(scenes/autumn-day.webp);--scene-n:url(scenes/autumn-night.webp)}
+:root[data-season=winter]{--scene-d:url(scenes/winter-day.webp);--scene-n:url(scenes/winter-night.webp)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .niwa{background-image:var(--scene-n,none)}}
+:root[data-theme=dark] .niwa{background-image:var(--scene-n,none)}
 body{font-weight:400;letter-spacing:.005em}
 h1,h2,h3,.top h1,.sum h2,.card h2,.sheet .sh h3,.now b,.qr .nm,.tc .tx b,.wt .nm,details.acc>summary b,.hero0 b,.sec{font-family:Mincho,"Hiragino Mincho ProN",Georgia,serif}
 .top{margin:10px 2px 22px}
@@ -340,9 +340,9 @@ h1,h2,h3,.top h1,.sum h2,.card h2,.sheet .sh h3,.now b,.qr .nm,.tc .tx b,.wt .nm
 .now b{font-weight:500;font-size:50px;letter-spacing:0}
 .qr .nm,.wt .nm,.tc .tx b,.hero0 b{font-weight:700;font-size:17px;letter-spacing:.01em}
 /* bölüm başlığı: ince bir fırça çizgisiyle uzar */
-.sec{font-weight:500;font-size:15px;letter-spacing:.06em;color:var(--mute);margin:30px 4px 10px;display:flex;align-items:center;gap:12px}
-.sec::after{content:"";flex:1;height:1px;background:linear-gradient(to right,var(--line),transparent)}
-.sec.row>.grow{flex:none}
+/* bölüm başlığı bahçe resminin üstünde durur: küçük bir cam levha üstünde okunur */
+.sec{font-weight:500;font-size:15px;letter-spacing:.05em;color:var(--ink);margin:26px 0 10px;display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;padding:5px 14px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg) 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:inset 0 0 0 1px var(--edge)}
+
 /* shoji kâğıdı: yarı saydam yüzey, arkadaki bahçe bulanık görünür */
 .card,.tc,.hero0,.iconbtn,.sheet,.wcard{background:var(--card);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:inset 0 0 0 1px var(--edge),var(--shadow)}
 .card{border-radius:var(--r);padding:18px}
@@ -374,7 +374,7 @@ input[type=text],input[type=date],input[type=month],input[type=search],select,te
 .tc .ph .ts,.hero .ts,.hero0 .hart .ts{filter:drop-shadow(0 6px 6px light-dark(rgba(70,55,30,.16),rgba(0,0,0,.35)))}
 .kv dd{font-weight:500}
 .task b{font-weight:600}
-.rulef{font-family:Mincho,Georgia,serif;font-size:15px;line-height:1.6;text-align:center;margin:34px 18px 10px}
+.rulef{font-family:Mincho,Georgia,serif;font-size:15px;line-height:1.6;text-align:center;margin:30px 6px 10px;padding:14px 18px;border-radius:var(--r);background:color-mix(in srgb,var(--bg) 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:inset 0 0 0 1px var(--edge)}
 /* mühür (hanko): mevsimin karakteri, tek zinober vurgu */
 .seal{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;background:var(--shu);color:light-dark(#fbf3ea,#1c120e);vertical-align:6px;margin-left:12px;transform:rotate(-4deg);box-shadow:inset 0 0 0 1.5px light-dark(rgba(255,255,255,.28),rgba(0,0,0,.2))}
 .seal svg{width:19px;height:19px;fill:currentColor}
@@ -481,8 +481,10 @@ function treeArt(spId, m = curMonth(), t = null) {
   return `<svg viewBox="223 237 560 560" class="ts" aria-hidden="true"><g transform="translate(512 540) scale(.84) translate(-516 -568)">${ART.limbs}${crown}${fr && !bare ? dots(ART.berries, fr) : ""}${fl ? dots(ART.flowers, fl) : ""}${ART.pot}</g></svg>`;
 }
 const SEAL = {"春": "M755 358Q760 351 769.0 339.0Q778 327 783.0 321.5Q788 316 792 316Q798 316 826.5 337.5Q855 359 880.0 382.0Q905 405 905 412Q902 428 879 428H645Q702 479 773.5 516.0Q845 553 921 575L919 590Q878 608 853.5 637.5Q829 667 824 704Q752 662 701 609V709Q704 836 708 904Q701 915 665.0 928.5Q629 942 601 942Q576 942 576 922Q576 922 580 900V878H333V913Q333 918 321.0 927.0Q309 936 287.0 942.5Q265 949 238 949Q223 949 215.5 943.0Q208 937 208 929Q215 835 217 720V605Q130 681 9 733L0 724Q159 612 250 428H174Q109 429 36 442L10 391Q65 397 143 399H263Q286 347 303 290H236Q179 291 116 304L91 254Q146 260 224 262H312Q324 221 335 159H233Q162 160 83 173L57 123Q112 129 190 131H340Q349 87 349 37Q349 22 347 0L520 34Q517 60 483 60L470 131H696L725 91Q730 85 738.0 73.0Q746 61 751.5 55.5Q757 50 761 50Q767 50 794.0 70.5Q821 91 844.5 113.5Q868 136 868 143Q865 159 842 159H464Q450 218 435 262H671L698 225Q702 219 710.0 208.5Q718 198 723.0 193.0Q728 188 732 188Q738 188 763.0 207.0Q788 226 810.0 246.5Q832 267 832 274Q829 290 807 290H536Q567 350 615 399H726ZM556 399Q529 343 512 290H426Q406 348 378 399ZM346 533H574L609 495Q587 460 570 428H363Q337 473 303 516ZM580 562H333V689H580ZM333 718V850H580V718Z", "夏": "M632 163Q637 158 647.0 146.0Q657 134 663 134Q669 134 695.0 152.5Q721 171 744.0 191.5Q767 212 767 219Q757 231 731 237V540Q730 545 714.0 553.0Q698 561 676.5 567.5Q655 574 637 574H626L719 665Q713 672 704.0 674.5Q695 677 675 679Q624 742 541 795Q676 826 891 826L890 838Q831 861 823 938Q700 927 609.5 904.0Q519 881 451 843Q271 925 5 941L0 927Q228 884 383 797Q336 760 292 703Q168 792 17 832L10 821Q110 770 193.0 693.0Q276 616 321 539H265V553Q265 559 250.5 568.0Q236 577 214.5 583.5Q193 590 171 590Q159 590 153.0 584.0Q147 578 147 570Q152 516 154 426V343Q154 217 141 138L272 192H378Q383 129 383 111H179Q108 112 29 125L3 75Q58 81 136 83H698L728 42Q733 35 742.0 23.0Q751 11 756.0 5.5Q761 0 765 0Q771 0 799.5 21.0Q828 42 853.0 65.0Q878 88 878 95Q874 111 851 111H503Q465 164 439 192H608ZM618 296V220H265V296ZM265 403H618V325H265ZM618 432H265V510H618ZM556 629 618 574V539H369Q462 559 462 570Q462 575 449 578L426 585Q398 614 383 629ZM352 657Q328 677 312 689Q363 732 436 763Q504 715 550 657Z", "秋": "M314 269Q318 263 324.5 252.5Q331 242 335.5 237.0Q340 232 344 232Q350 232 371.0 250.5Q392 269 410.0 290.0Q428 311 428 318Q424 334 403 334H270V415Q339 443 371.5 481.0Q404 519 404 556Q404 581 389.5 598.0Q375 615 355 615Q333 615 313 595Q312 528 270 447V665Q272 789 278 900Q269 912 242.0 925.0Q215 938 180 938Q166 938 158.5 932.0Q151 926 151 918Q158 817 160 696V575Q99 665 12 741L0 730Q53 654 90.5 550.5Q128 447 150 334H107Q71 335 33 348L8 298Q51 304 112 306H160V161Q66 175 14 178L11 166Q87 136 171.0 88.0Q255 40 302 0L427 111Q418 120 399 120Q384 120 364 113Q321 127 270 139V306H292ZM710 397Q733 353 753.0 297.0Q773 241 781 200Q911 271 911 286Q911 291 901 293L881 297Q792 395 700 458Q728 581 781.5 662.0Q835 743 925 794L924 805Q883 815 856.5 850.5Q830 886 821 939Q743 870 705.0 736.5Q667 603 654 389Q644 523 611.0 621.5Q578 720 503.5 800.0Q429 880 298 939L288 923Q401 845 459.0 747.0Q517 649 535.5 532.0Q554 415 554 244Q554 186 550.5 112.5Q547 39 541 4Q687 17 687 31Q687 35 679 40L662 52V75Q668 288 694 428Q697 422 701.0 414.5Q705 407 710 397ZM476 222Q498 285 498 345Q498 386 487.5 417.0Q477 448 459 467Q440 486 414 486Q398 486 384.0 478.0Q370 470 363 456Q358 443 358 432Q358 414 368.0 398.5Q378 383 395 371Q420 349 441.5 306.0Q463 263 463 221Z", "冬": "M637 120Q642 116 652.0 106.0Q662 96 668.5 91.0Q675 86 679 86Q685 86 711.0 110.0Q737 134 760.5 160.5Q784 187 784 194Q779 203 769.5 206.0Q760 209 739 210Q666 326 558 414Q704 482 925 508V520Q887 529 862.5 557.0Q838 585 829 629Q611 576 480 471Q281 599 6 643L0 630Q246 549 414 408Q348 335 307 244Q187 367 51 428L43 420Q95 380 145.0 321.0Q195 262 237 193Q263 151 284.5 96.5Q306 42 314 0Q471 42 471 55Q471 58 463 60L444 64Q417 109 384 154H602ZM362 182Q344 205 325 225Q377 305 465 362Q552 275 602 182ZM329 573Q369 571 384 571Q462 571 512.5 587.5Q563 604 585.5 628.5Q608 653 608 679Q608 701 593.5 716.0Q579 731 557 731Q546 731 535 727Q507 696 449.0 656.0Q391 616 325 586ZM199 755Q251 753 274 753Q421 753 514.5 777.0Q608 801 649.0 835.5Q690 870 690 904Q690 926 675.0 939.5Q660 953 637 953Q627 953 615 950Q555 906 440.0 854.0Q325 802 196 768Z"};
-function sealH() { const south = (st.settings.lat ?? 41) < 0, m = ((curMonth() - 1 + (south ? 6 : 0)) % 12) + 1;
-  const [k, n] = m >= 3 && m <= 5 ? ["春", "İlkbahar"] : m >= 6 && m <= 8 ? ["夏", "Yaz"] : m >= 9 && m <= 11 ? ["秋", "Sonbahar"] : ["冬", "Kış"];
+function seasonKey() { const south = (st.settings.lat ?? 41) < 0, m = ((curMonth() - 1 + (south ? 6 : 0)) % 12) + 1;
+  return m >= 3 && m <= 5 ? "spring" : m >= 6 && m <= 8 ? "summer" : m >= 9 && m <= 11 ? "autumn" : "winter"; }
+function sealH() { document.documentElement.dataset.season = seasonKey();
+  const [k, n] = { spring: ["春", "İlkbahar"], summer: ["夏", "Yaz"], autumn: ["秋", "Sonbahar"], winter: ["冬", "Kış"] }[seasonKey()];
   return `<span class="seal" role="img" aria-label="${n}" title="${n}"><svg viewBox="-30 -30 990 1010"><path d="${SEAL[k]}"/></svg></span>`; }
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
@@ -781,7 +783,7 @@ function tasksFor(t, m = curMonth()) {
 const TABS = [["bugun", "Bugün", "today"], ["agaclar", "Ağaçlar", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
 let lastHash = null;
 let routeSame = false, qOrder = null, justDone = null;
-function route() { const h = (location.hash || "#bugun").slice(1); const base = h.split("-")[0];
+function route() { if (typeof seasonKey === "function") document.documentElement.dataset.season = seasonKey(); const h = (location.hash || "#bugun").slice(1); const base = h.split("-")[0];
   const same = h === lastHash, y = window.scrollY; lastHash = h; routeSame = same;
   $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (base === "agac" && id === "agaclar") || (base === "tur" && id === "turler") || (base === "celik" && id === "agaclar") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
   const app = $("#app"); if (!same) window.scrollTo(0, 0);
