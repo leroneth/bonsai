@@ -958,7 +958,9 @@ function ensureGarden() {
 }
 // ağaç ya da çelik ayrıntısı açılınca kamera o kaideye gider
 function gFocus(kind, id) { if (!G3D) return; const L = gardenStops(); const k = kind === "c" ? L.findIndex(x => x.kind === "c") + 1 : L.findIndex(x => x.kind === "t" && x.id === id) + 1;
-  if (k > 0) { gStop = k; try { sessionStorage.setItem("gStop", k); } catch (e) {} G?.go(k, { instant: gPrevMode !== "live" && gPrevMode !== "detail" }); } }
+  if (k > 0) { gStop = k; try { sessionStorage.setItem("gStop", k); } catch (e) {} const inst = gPrevMode !== "live" && gPrevMode !== "detail"; if (G) { G.go(k, { instant: inst });
+    // başka sayfadan gelince: kadraj ve ilk kare hemen hazır, kamera süzülmez, görüntü teklemez
+    if (inst) { G.setFrame(.07, .4, true, true); G.render(); } } } }
 function detailFrame() { const a = $("#app"); if (!G || !a) return; const H = innerHeight; G.setFrame(.07, a.offsetTop / H, true); } // offsetTop: açılış kaymasından etkilenmez
 /* ağaç paneli: alttan cam panel; tutamaçtan aşağı çekince ya da üstte görünen bahçeye dokununca kapanır */
 function detailPanel(fresh) {

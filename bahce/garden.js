@@ -479,12 +479,13 @@ export function mount(host, api) {
     // konum hıza doğrudan bağlı (yavaşlama zaman eğrisinde); yan kayma ve yükseklik yumuşak
     const s = lerp(A.s, B.s, f), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
-    const m = i === j ? 0 : Math.sin(Math.PI * f);
-    vL.copy(A.look).lerp(B.look, sm(f));
+    // bakış yeni ağaca yolun %70'inde yerleşir: kamera varmadan ağaç ortadadır, son kısımda yalnızca yaklaşır
+    const g = clamp(f / .7, 0, 1), m = i === j ? 0 : Math.sin(Math.PI * g);
+    vL.copy(A.look).lerp(B.look, sm(g));
     // yolun ortasında bakış biraz ileriye ve göz hizasına kayar: yere bakmaz, yolu görür
     if (m) { vL.addScaledVector(tan(s), 2.2 * m); vL.y += .35 * m; }
     cam.lookAt(vL); remember(s, lat, y);
-    finishCam(m);
+    finishCam(i === j ? 0 : Math.sin(Math.PI * f));
   }
   const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -663,7 +664,8 @@ export function mount(host, api) {
   const fr = { top: .15, bot: .7, off: .11, back: 0, toOff: .11, toBack: 0 };
   const frCache = {}; // durak -> o durağın kartlarına göre kadraj (bir kez görülünce)
   const fit = (top, bot) => { const free = Math.max(.15, bot - top), mid = (top + bot) / 2; return { off: clamp(.5 - mid, -.1, .3), back: clamp((.5 / free - 1) * 1.9, 0, 1.6) }; };
-  function frameFor(top, bot, noCache) { const f = fit(top, bot); fr.toOff = f.off; fr.toBack = f.back; if (noCache) { kick(); return; } fr.top = top;
+  function frameFor(top, bot, noCache, snap) { const f = fit(top, bot); fr.toOff = f.off; fr.toBack = f.back; if (snap) { fr.off = f.off; fr.back = f.back; applyOffset(); dirty = true; }
+    if (noCache) { kick(); return; } fr.top = top;
     const key = bench && btTo ? "b" : Math.round(target); if (!dragging && Math.abs(pos - target) < .03 && bt === btTo) frCache[key] = f; kick(); }
   // yola çıkarken: hedefin kadrajı biliniyorsa o, bilinmiyorsa kısa kart kadrajı (yakın). Kartlar gelince gerekirse uzaklaşır.
   function aimFrame(key) {
@@ -682,7 +684,8 @@ export function mount(host, api) {
     if (btTo === 0 && lastStop !== target) { lastStop = target; settle(); }
   }
   function dropInspect() { if (!insp) return; const I = insp; setLayer(I.obj, 0); I.home.parent.add(I.obj); I.obj.position.copy(I.home.pos); I.obj.quaternion.copy(I.home.quat); I.obj.scale.copy(I.home.scale); insp = null; api.onInspect?.(false); }
-  function resize() { if (bd) { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; applyOffset(); drawBackdrop(); return; } const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
+  const szV = new THREE.Vector2();
+  function resize() { if (bd) { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.getSize(szV); if (szV.x !== w || szV.y !== h) renderer.setSize(w, h, false); cam.aspect = w / h; applyOffset(); drawBackdrop(); return; } const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.getSize(szV); if (szV.x !== w || szV.y !== h) renderer.setSize(w, h, false); cam.aspect = w / h;
     applyOffset(); if (insp) { const o = insp.obj; setLayer(o, L1); captureBackground(); } dirty = true; kick(); }
   addEventListener("resize", resize);
 
@@ -701,7 +704,7 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    setFrame(top, bot, noCache) { frameFor(top, bot, noCache); },
+    setFrame(top, bot, noCache, snap) { frameFor(top, bot, noCache, snap); },
     // Takvim, Türler, Ayarlar açıkken: bahçenin o anki karesi bulanık çizilir ve sahne durur (pil harcamaz)
     backdrop(on) {
       if (on) { dropInspect(); finishMotion(); bd = true; running = true; drawBackdrop(); running = false; return; }
