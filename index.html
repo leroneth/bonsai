@@ -855,7 +855,7 @@ window.addEventListener("hashchange", () => { if ($("#ov").classList.contains("o
 /* ---------- 3D BAHÇE (deneme) ----------
    3D sahne ayrı dosyada (bahce/garden.js) ve yalnızca bu sayfa açılınca yüklenir; diğer sayfalar hiç etkilenmez.
    Veri, kartlar ve kayıt düğmeleri bu dosyadaki aynı fonksiyonlarla çalışır: bahçeden suladığın ağaç her yerde sulanmış görünür. */
-let G = null, gLoading = false, gStop = +(sessionStorage.getItem("gStop") || 0);
+let G = null, gLoading = false, gMoveT = 0, gStop = +(sessionStorage.getItem("gStop") || 0);
 function gardenStops() {
   const L = st.trees.map(t => ({ kind: "t", id: t.id, t, sp: SPM[t.sp], phase: treePhase(t)?.k || null }));
   const nc = (st.cuttings || []).filter(c => cAlive(c) > 0).length; if (nc) L.push({ kind: "c", id: "cut", n: nc });
@@ -864,7 +864,7 @@ function gardenStops() {
 const gApi = {
   season: () => seasonKey(), stops: gardenStops, weather: () => st.weather?.cur || null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
-  onMove: () => $("#gcards")?.classList.add("moving"),
+  onMove: () => { $("#gcards")?.classList.add("moving"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $("#gcards")?.classList.remove("moving"), 4000); },
   onStop: n => { gStop = n; try { sessionStorage.setItem("gStop", n); } catch (e) {} gCards(); },
 };
 function leaveGarden() { document.body.classList.remove("g3d"); G?.pause(); const h = $("#garden3d"); if (h) h.hidden = true; }
