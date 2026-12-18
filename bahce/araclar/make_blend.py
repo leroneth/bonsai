@@ -125,7 +125,7 @@ for side in (-1, 1):
     me = bpy.data.meshes.new(f"REF_cit_{side}"); me.from_pydata(vs, [], fs); obj(f"REF_cit_{'sag' if side > 0 else 'sol'}", me, C_REF, M["bambu"])
 
 # insan ölçeği (1,75 m) girişte
-cyl("REF_insan_175cm", .22, 1.75, B(-1.6, .875, 3.5), C_REF, M["insan"], 12)
+cyl("REF_insan_175cm", .22, 1.75, B(-3.2, .875, 2.0), C_REF, M["insan"], 12)
 
 # ---------- önizleme kameraları: uygulamanın gördüğünü gösterir ----------
 markers = sc.timeline_markers
@@ -144,15 +144,15 @@ sun = bpy.data.lights.new("onizleme_gunes", "SUN"); sun.energy = 3.5; so = bpy.d
 w = bpy.data.worlds.new("Dunya"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.62, .72, .84, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 # ---------- dosya içinde okunacak not ----------
-txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v5.md")
-txt.write(open("/home/claude/blend/KISITLAR_v5.md").read())
-sc["bahce_surum"] = "v5"
+txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v6.md")
+txt.write(open("/home/claude/blend/KISITLAR_v6.md").read())
+sc["bahce_surum"] = "v6"
 for a in bpy.data.screens:
     pass
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v5.blend", compress=True)
+bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v6.blend", compress=True)
 print("saved blend")
 
 # ayrıca GLB: noktalar ve referans (başka Blender sürümleri için yedek)
 for o in C_CAM.objects: o.hide_set(False)
-bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v5.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v6.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 print("saved glb")

@@ -13,7 +13,7 @@ Hedef: uygulama açıldığında fotoğraf gerçekliğinde bir Japon bahçesi k�
 | Gökyüzü, güneş, bulut, yağmur, kar, gece | Ben, kodla |
 | Kamera, kaydırma, kartlar, veri, sıkıştırma | Ben |
 
-**Bu sürüm: v5 (18 Aralık 2026).** Yeni: kaideler aynalanıp ilk ağaç yolun soluna alındı (\`ped\_01\` solda, \`ped\_02\` sağda…). v4’ten: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Açılış kamerası girişin 2,5 m gerisinde ve 1,75 m yükseklikte. Başlangıç dosyası: `bahce_baslangic_v5.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
+**Bu sürüm: v6 (18 Aralık 2026).** Yeni: kamera kaideye artık çaprazdan bakıyor; her \`cam\_XX\` kaidesinden yol boyunca 1,5 m geride. Açılış kamerası girişin 4,6 m gerisine ve 1,9 m yüksekliğe alındı, ilk iki kaidenin arasına bakıyor. Bir ağaca dokununca kamera yol boyunca doğrudan o kaideye yürür, aradaki kaidelere dönmez. v5’ten: ilk ağaç yolun solunda (\`ped\_01\` solda, \`ped\_02\` sağda…). v4’ten: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Başlangıç dosyası: `bahce_baslangic_v6.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
 
 ## Klasör yapısı
 
@@ -40,8 +40,8 @@ Birim metre, 1 Blender birimi = 1 m. Başlangıç dosyasındaki `yol_egrisi` uyg
 | Kaideler arası yol mesafesi | yaklaşık 3,3 m |
 | Kaide üst yüzeyi | 0,70–0,85 m yükseklik, en az 50 × 40 cm, düz ve yatay |
 | Çelik sehpası | üst yüzey 0,60–0,65 m, yaklaşık 120 × 42 cm |
-| Kamera | yolun kaideye uzak yarısında (yol ortasından 0,4 m), 1,45 m göz yüksekliği, kaideye yatayda yaklaşık 1,85 m. Duraklar arasında yolun ilerisine bakarak döner |
-| Açılış kamerası | girişin 2,5 m gerisinde, 1,75 m yükseklikte |
+| Kamera | kaideden yol boyunca 1,5 m geride ve yolun öbür yanına 0,25 m çekilmiş; kaideye yaklaşık 45° çaprazdan bakar. 1,45 m göz yüksekliği, kaideye yatayda yaklaşık 2,3 m. Duraklar arasında yolun ilerisine bakarak döner |
+| Açılış kamerası | girişin 4,6 m gerisinde, 1,9 m yükseklikte; ilk iki kaidenin arasına bakar (\`look\_00\`) |
 | Arka plan ağaçları | kaidenin 1–3 m arkasında, 2,5–5 m boyunda |
 | Çit / bambu | yoldan 4–5 m uzakta; sahneyi kapatır, ufku gizler |
 | Görünür derinlik | yoldan en fazla 30–40 m; ötesi gökyüzü ve sis |
