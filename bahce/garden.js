@@ -641,7 +641,11 @@ export function mount(host, api) {
     if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8;
       if (dragging && (bt > 0 || btTo)) { dragging = false; backFromBench(); return; } // sehpadan kaydırınca girişe döner
       if (dragging) { if (jump || tw || spring) handoff = { q: cam.quaternion.clone(), t0: performance.now() }; tw = null; jump = null; rel = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; moveStart(); kick(); } }
-    if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 - (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sola sürükle = ilerle
+    if (!dragging) return; const w = el.clientWidth || 400, base = Math.round(sp0);
+    // sola sürükle = ilerle. Ekran genişliği ≈ bir ağaç. Parmakla en fazla bir ağaç gidilir: sınıra yaklaşınca direnç,
+    // kamera sonraki ağacı hiç geçmez (geçip geri dönmesi baş döndürüyordu)
+    let off = sp0 - (e.clientX - sx) / (w * .85) - base; const a = Math.abs(off); if (a > .8) off = Math.sign(off) * Math.min(1, .8 + (a - .8) * .3);
+    dragTo = clamp(base + off, -.2, stops.length - .8);
     const v = (e.clientX - lastX) / Math.max(1, now - lastXt); vx = vx * .5 + v * .5; lastX = e.clientX; lastXt = now; kick(); });
   const up = e => { if (e.pointerId !== pid) return; pid = null;
     if (insp) { if (!decided) { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); ray.layers.set(L1);
@@ -655,13 +659,16 @@ export function mount(host, api) {
         if (k != null) { if (k === Math.round(target) && Math.abs(pos - target) < .03 && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; aimFrame(k); } } }
       return; }
     dragging = false; const w = el.clientWidth || 400, base = Math.round(sp0), d = dragTo - base;
-    vel = clamp(-vx * 1000 / (w * .7), -5, 5); // parmağın hızı, durak/sn (sola = ileri)
+    vel = clamp(-vx * 1000 / (w * .85), -5, 5); // parmağın hızı, durak/sn (sola = ileri)
     const proj = pos + vel * .32, dir = Math.sign(Math.abs(d) > .12 ? d : vel);
     // bir durak: kısa ya da hızlı kaydırma. Birden fazla: ekranın yarısından uzun VE hızlı kaydırma (en fazla 3)
-    const swept = Math.abs(d) * .7; let n = Math.max(1, Math.round(Math.abs(proj - base)));
+    const swept = Math.abs(d) * .85; let n = Math.max(1, Math.round(Math.abs(proj - base)));
     if (swept < .55 || Math.abs(vel) < 2.5) n = 1; else n = Math.min(n, swept > .8 ? 3 : 2);
     let k = Math.abs(d) > .12 || Math.abs(vel) > .9 ? dir * n : 0;
-    target = clamp(base + k, 0, stops.length - 1); aimFrame(target);
+    target = clamp(base + k, 0, stops.length - 1);
+    // hedef hiçbir zaman kameranın gerisinde kalmaz (ileri giderken geri dönme yok)
+    if (k && Math.sign(target - pos) === -Math.sign(k) && Math.abs(target - pos) > .01) target = clamp(Math.round(pos + Math.sign(k) * .5), 0, stops.length - 1);
+    aimFrame(target);
     // yay hedefi aşmasın: parmak hızı kalan yola göre sınırlanır
     { const dist = target - pos; if (Math.sign(vel) === Math.sign(dist)) vel = Math.sign(vel) * Math.min(Math.abs(vel), SPRING_W * Math.abs(dist)); }
     rel = null; spring = true; tw = null; kick(); };
