@@ -400,8 +400,8 @@ body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload{pointer-events:none}
 .gload{position:fixed;left:0;right:0;top:44%;text-align:center;font-family:Mincho,Georgia,serif;font-size:17px;color:var(--ink);text-shadow:0 0 10px var(--bg)}
 .gbottom{z-index:3;transform:translateZ(0);position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
 .gdots{display:flex;justify-content:center;gap:8px;margin:0 0 10px}
-.gdots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:color-mix(in srgb,var(--bg) 65%,transparent);box-shadow:0 0 0 1px var(--edge);transition:width .25s,background .25s}
-.gdots button.on{width:22px;background:var(--bg)}
+.gdots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:var(--bg);box-shadow:0 0 0 1px var(--edge);opacity:.55;transition:width .35s ease,opacity .35s ease}
+body.g3d .gdots.live button{transition:none}
 .gcards{max-height:44vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;transition:opacity .22s,transform .22s}
 .gcards::-webkit-scrollbar{display:none}.gcards>*{margin-bottom:10px}.gcards>*:last-child{margin-bottom:0}
 .gcards.moving{opacity:0;transform:translateY(14px);pointer-events:none}
@@ -874,6 +874,8 @@ const gApi = {
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
   onMove: () => { $("#gcards")?.classList.add("moving"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $("#gcards")?.classList.remove("moving"), 4000); },
   onStop: n => { gStop = n; try { sessionStorage.setItem("gStop", n); } catch (e) {} gCards(); },
+  // noktalar kameranın konumunu izler: aktif nokta kayarken genişliği iki nokta arasında yumuşakça geçer
+  onPos: p => { const b = document.querySelectorAll("#gdots button"); b.forEach((x, i) => { const k = Math.max(0, 1 - Math.abs(p - i)); x.style.width = (8 + 16 * k).toFixed(1) + "px"; x.style.opacity = (.55 + .45 * k).toFixed(2); }); },
 };
 function leaveGarden() { document.body.classList.remove("g3d"); G?.pause(); const h = $("#garden3d"); if (h) h.hidden = true; }
 function viewGarden(app) {
@@ -893,19 +895,23 @@ function viewGarden(app) {
   const ok = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } })();
   if (!ok) { $("#gload").textContent = "Bu cihazda 3D çizim açılamadı. Bugün sayfası her zamanki gibi çalışıyor."; return; }
   gLoading = true;
-  import("./bahce/garden.js").then(m => { gLoading = false; G = m.mount(host, gApi); window.__G = G; const l = $("#gload"); if (l) l.hidden = true; if (!document.body.classList.contains("g3d")) G.pause(); })
+  import("./bahce/garden.js").then(m => { gLoading = false; G = m.mount(host, gApi); window.__G = G; gCards(); const l = $("#gload"); if (l) l.hidden = true; if (!document.body.classList.contains("g3d")) G.pause(); })
     .catch(err => { gLoading = false; console.error(err); const l = $("#gload"); if (l) l.textContent = "Bahçe yüklenemedi. İnternet bağlantını kontrol edip yeniden dene."; });
 }
 function gCards() { try { gCards0(); } catch (err) { console.error(err); const el = $("#gcards"); if (el) { el.classList.remove("moving"); el.innerHTML = `<div class="card small">Kart çizilemedi: ${esc(String(err && err.message || err))}</div>`; } } }
 function gCards0() {
   const el = $("#gcards"); if (!el) return;
   const L = gardenStops(), n = L.length + 1; gStop = clampI(gStop, 0, n - 1);
-  $("#gdots").innerHTML = Array.from({ length: n }, (_, i) => `<button class="${i === gStop ? "on" : ""}" data-gs="${i}" aria-label="${i === 0 ? "Giriş" : L[i - 1].kind === "c" ? "Çelikler" : esc(L[i - 1].t.name)}"></button>`).join("");
-  document.querySelectorAll("[data-gs]").forEach(b => b.onclick = () => { if (G) { $("#gcards").classList.add("moving"); G.go(+b.dataset.gs); } else { gStop = +b.dataset.gs; gCards(); } });
+  const dots = $("#gdots");
+  if (dots.children.length !== n) {
+    dots.innerHTML = Array.from({ length: n }, (_, i) => `<button data-gs="${i}" aria-label="${i === 0 ? "Giriş" : L[i - 1].kind === "c" ? "Çelikler" : esc(L[i - 1].t.name)}"></button>`).join("");
+    dots.querySelectorAll("[data-gs]").forEach(b => b.onclick = () => { if (G) { gApi.onMove(); G.go(+b.dataset.gs); } else { gStop = +b.dataset.gs; gCards(); } });
+    gApi.onPos(gStop);
+  }
   let h = "";
   if (gStop === 0) {
     const al = [...alerts(), ...cutAlerts()], { head, sub } = sumParts(al), c = st.weather?.cur || {};
-    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır.</p></div>`
+    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sağa kaydır.</p></div>`
       + al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p></div></div>`).join("")
       ;
   } else {
@@ -917,6 +923,9 @@ function gCards0() {
   }
   el.innerHTML = h; el.classList.remove("moving"); el.scrollTop = 0;
   bindToday(); bindCutRows();
+  // ağaç, başlık ile kartlar arasındaki boşluğa yerleşsin
+  requestAnimationFrame(() => { const H = innerHeight, gb = $(".gbottom"), gt = $(".gtop"); if (!G || !gb || !gt) return;
+    G.setFrame(gt.getBoundingClientRect().bottom / H, gb.getBoundingClientRect().top / H); });
 }
 const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
 

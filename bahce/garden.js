@@ -393,6 +393,8 @@ export function mount(host, api) {
     const yaw = i === j ? ya : ya + (wrap(yf - ya) + wrap(yb - yf)) * e;
     const pitch = lerp(pa, pb, e) * (1 - .7 * Math.sin(Math.PI * f));   // yolda göz hizasına kalkar, aşağı bakmaz
     cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+    // kartlar uzunsa ağaç üstteki boşluğa sığsın: kamera biraz geri çekilir (durakta), görüntü merkezi boşluğun ortasına kayar
+    if (fr.back > .001) { const k = 1 - Math.sin(Math.PI * f) * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     const near = Math.round(pos); if (near !== shadowAt && Math.abs(pos - near) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
       sunL.target.position.copy(c); sunL.position.copy(c).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
@@ -404,7 +406,7 @@ export function mount(host, api) {
   function kick() { if (!looping && running) { looping = true; lastT = performance.now(); requestAnimationFrame(frame); } }
   function frame(t) {
     if (!running) { looping = false; return; }
-    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== pos;
+    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== pos || fr.off !== fr.toOff || fr.back !== fr.toBack;
     if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { pos += (dragTo - pos) * (1 - Math.exp(-dt * 22)); dirty = true; } }
@@ -418,7 +420,9 @@ export function mount(host, api) {
       for (let i = 0; i < p.count; i += snow ? 1 : 2) { let y = p.getY(i) - sp * dt; let x = p.getX(i) + (snow ? Math.sin(t / 900 + i) * .003 : 0);
         if (y < 0) y += 9; p.setXY(i, x, y); if (!snow) p.setXY(i + 1, x + .02, y - .28); }
       p.needsUpdate = true; fall.position.set(cam.position.x, 0, cam.position.z); dirty = true; }
-    if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; }
+    if (Math.abs(fr.toOff - fr.off) > 1e-4 || Math.abs(fr.toBack - fr.back) > 1e-4) { const a = 1 - Math.exp(-dt * 4); fr.off += (fr.toOff - fr.off) * a; fr.back += (fr.toBack - fr.back) * a;
+      if (Math.abs(fr.toOff - fr.off) < 5e-4) fr.off = fr.toOff; if (Math.abs(fr.toBack - fr.back) < 5e-4) fr.back = fr.toBack; applyOffset(); dirty = true; }
+    if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; api.onPos?.(pos); }
   }
 
   /* dokunma: yatay sürükleme bir durak kaydırır, bırakınca en yakına oturur */
@@ -428,17 +432,21 @@ export function mount(host, api) {
   el.addEventListener("pointerdown", e => { if (pid !== null) return; pid = e.pointerId; sx = lastX = e.clientX; sy = e.clientY; sp0 = pos; decided = false; dragging = false; lastXt = performance.now(); vx = 0; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
   el.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { tw = null; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
-    if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 - (e.clientX - sx) / (w * .7), -.2, stops.length - .8);
+    if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 + (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sağa sürükle = ilerle
     const now = performance.now(); vx = (e.clientX - lastX) / Math.max(1, now - lastXt); lastX = e.clientX; lastXt = now; kick(); });
   // bırakınca: biraz bile sürüklediysen (ya da hızlıca fırlattıysan) o yöndeki kaideye geç, çok azsa yerine dön
-  const up = e => { if (e.pointerId !== pid) return; pid = null; if (!dragging) return; dragging = false; const base = Math.round(sp0), d = dragTo - base, fl = -vx;
+  const up = e => { if (e.pointerId !== pid) return; pid = null; if (!dragging) return; dragging = false; const base = Math.round(sp0), d = dragTo - base, fl = vx;
     let k = Math.abs(d) > .12 ? Math.sign(d) * Math.max(1, Math.round(Math.abs(d))) : Math.abs(fl) > .3 ? Math.sign(fl) : 0;
     target = clamp(base + k, 0, stops.length - 1); kick(); };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 
+  /* Serbest alan: başlığın altı ile kartların üstü arası. Görüntü merkezi bu alanın ortasına, ağaç da alana sığacak kadar uzağa. */
+  const fr = { top: .15, bot: .7, off: .11, back: 0, toOff: .11, toBack: 0 };
+  function frameFor(top, bot) { const free = Math.max(.15, bot - top), mid = (top + bot) / 2;
+    fr.toOff = clamp(.5 - mid, -.1, .3); fr.toBack = clamp((.5 / free - 1) * 1.9, 0, 1.6); kick(); }
+  function applyOffset() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; cam.setViewOffset(w, h, 0, h * fr.off, w, h); cam.updateProjectionMatrix(); }
   function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
-    // kartlar ekranın altını kapladığı için görüntünün merkezini biraz yukarı al
-    cam.setViewOffset(w, h, 0, h * .11, w, h); cam.updateProjectionMatrix(); dirty = true; kick(); }
+    applyOffset(); dirty = true; kick(); }
   addEventListener("resize", resize);
 
   let sig = "";
@@ -454,7 +462,7 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    sync, go(i) { lastStop = -1; target = clamp(i, 0, stops.length - 1); kick(); }, get stop() { return Math.round(target); }, count: () => stops.length,
+    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { lastStop = -1; target = clamp(i, 0, stops.length - 1); kick(); }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
     render() { placeCam(); renderer.render(scene, cam); },
     peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging, looping }),
