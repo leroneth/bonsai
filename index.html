@@ -422,7 +422,8 @@ body.g3d .gdots.live button{transition:none}
 @media (prefers-reduced-motion:reduce){.gcards.enter>*{animation:none}}
 /* giriş kartı yukarı kaydırılınca tüm ekran: kartlar yukarı uzar, arkadaki bahçe sisli bir örtüyle kapanır */
 .gcards{transition:opacity .22s,transform .22s,max-height .45s cubic-bezier(.2,.8,.2,1)}
-.gbottom.gexp .gcards{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 66px - 34px)}
+.gbottom.gexp .gcards{max-height:calc(100dvh - var(--gtb,120px) - env(safe-area-inset-bottom) - 66px - 14px)}
+.gtop,.gtest{z-index:5}
 .gveil{position:fixed;inset:0;z-index:3;background:color-mix(in srgb,var(--bg) 86%,transparent);opacity:0;pointer-events:none;transition:opacity .4s}
 .gveil.on{opacity:1;pointer-events:auto}body.g3d #app>.gveil:not(.on){pointer-events:none}
 .gbottom{z-index:4}
@@ -441,6 +442,10 @@ body.g3d .card,body.g3d .al,body.g3d .iconbtn,body.g3d .nav,body.g3d .gdots butt
 body.g3d .gcards .card{background:color-mix(in srgb,var(--solid) 90%,transparent)}
 body.g3d .gcards .al.frost{background:color-mix(in srgb,var(--frostbg) 94%,transparent)}body.g3d .gcards .al.clay{background:color-mix(in srgb,var(--claybg) 94%,transparent)}body.g3d .gcards .al.sun{background:color-mix(in srgb,var(--sunbg) 94%,transparent)}body.g3d .gcards .al.moss{background:color-mix(in srgb,var(--mossbg) 94%,transparent)}
 body.g3d .nav{background:color-mix(in srgb,var(--bg) 92%,transparent)}body.g3d .iconbtn{background:color-mix(in srgb,var(--solid) 88%,transparent)}
+.gtest{position:relative;margin:2px -16px 0;display:grid;gap:6px}
+.gtest .chips{margin:0;padding:0 16px}
+.gtest .chip{background:color-mix(in srgb,var(--solid) 90%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
+.gtest .chip.on{background:var(--ink);color:var(--bg)}
 /* Takvim, Türler, Ayarlar, Ağaçlar: bahçenin bulanık son karesi arkada, üstünde okunurluk için hafif kâğıt rengi */
 body.gglass .niwa{display:none}
 body.gglass #garden3d::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 52%,transparent)}
@@ -901,24 +906,31 @@ function route() { if (typeof seasonKey === "function") document.documentElement
   if (r && r.then) r.then(after); else after();
 }
 window.addEventListener("hashchange", () => { if ($("#ov").classList.contains("on")) closeSheet(); route(); });
+/* Uygulama içi gezinme tarayıcı geçmişine kayıt eklemez: iPhone'da ekran kenarından kaydırmak (geri/ileri hareketi) başka bir sayfaya atlamasın */
+function goH(h) { if (location.hash === h) { route(); return; } history.replaceState(null, "", h); if ($("#ov").classList.contains("on")) closeSheet(); route(); }
+document.addEventListener("click", e => { if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return; const a = e.target.closest('a[href^="#"]'); if (!a || a.target) return;
+  e.preventDefault(); goH(a.getAttribute("href")); });
 
 /* ---------- 3D BAHÇE (deneme) ----------
    3D sahne ayrı dosyada (bahce/garden.js) ve yalnızca bu sayfa açılınca yüklenir; diğer sayfalar hiç etkilenmez.
    Veri, kartlar ve kayıt düğmeleri bu dosyadaki aynı fonksiyonlarla çalışır: bahçeden suladığın ağaç her yerde sulanmış görünür. */
 let G = null, gLoading = false, gMoveT = 0, gStop = +(sessionStorage.getItem("gStop") || 0);
 function gardenStops() {
-  const L = st.trees.map(t => ({ kind: "t", id: t.id, t, sp: SPM[t.sp], phase: treePhase(t)?.k || null, front: t.gFront ?? null }));
+  const L = st.trees.map(t => ({ kind: "t", id: t.id, t, sp: SPM[t.sp], phase: WT.on && WT.s ? null : treePhase(t)?.k || null, front: t.gFront ?? null })); // denemede mevsim seçiliyse ağaç o mevsimin halinde
   const nc = (st.cuttings || []).filter(c => cAlive(c) > 0).length; if (nc) L.push({ kind: "c", id: "cut", n: nc });
   return L;
 }
 const gApi = {
-  season: () => seasonKey(), stops: gardenStops, weather: () => st.weather?.cur || null,
+  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops,
+  weather: () => { const r = st.weather?.cur || null; if (!WT.on || !WPRE[WT.w]) return r; const p = WPRE[WT.w]; return { ...(r || {}), weather_code: p[1], cloud_cover: p[2] }; },
+  sun: () => WT.on && TPRE[WT.t] ? { el: TPRE[WT.t][1], az: TPRE[WT.t][2] } : null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
   onMove: () => { gExpand(false); dotsShow(); $("#gcards")?.classList.add("moving"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $("#gcards")?.classList.remove("moving"), 4000); },
   onInspect: on => { document.body.classList.toggle("ginspect", on); },
   onFront: (id, f) => { const t = st.trees.find(x => x.id === id); if (!t) return; t.gFront = Math.round(f * 1000) / 1000; save(); toast(`${t.name}: ön yüz kaydedildi`); },
   onStop: n => { gStop = n; try { sessionStorage.setItem("gStop", n); } catch (e) {} gCards(true); dotsHide(1500); },
   // noktalar kameranın konumunu izler: aktif nokta kayarken genişliği iki nokta arasında yumuşakça geçer
+  frameOf: k => gFrameOf(k),
   onPos: p => { if (Math.abs(p - Math.round(p)) > .04) dotsShow(); const b = document.querySelectorAll("#gdots button"); b.forEach((x, i) => { const k = Math.max(0, 1 - Math.abs(p - i)); x.style.width = (8 + 16 * k).toFixed(1) + "px"; x.style.opacity = (.55 + .45 * k).toFixed(2); }); },
 };
 let gMode = "off";
@@ -950,11 +962,11 @@ function detailPanel(fresh) {
   if (fresh && !reduced) a.animate([{ transform: "translateY(40%)", opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
   if (!a.querySelector(".ggrab")) a.insertAdjacentHTML("afterbegin", `<div class="ggrab" aria-hidden="true"><i></i></div>`);
   const back = backH(); a.querySelectorAll('.top.det a[aria-label="Geri"]').forEach(x => x.setAttribute("href", back));
-  let sh = $("#gshield"); if (!sh) { sh = document.createElement("div"); sh.id = "gshield"; sh.className = "gshield"; document.body.appendChild(sh); sh.onclick = () => { location.hash = backH(); }; }
+  let sh = $("#gshield"); if (!sh) { sh = document.createElement("div"); sh.id = "gshield"; sh.className = "gshield"; document.body.appendChild(sh); sh.onclick = () => { goH(backH()); }; }
   const g = a.querySelector(".ggrab"); let y0 = null, dy = 0;
   g.onpointerdown = e => { y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); a.style.transition = "none"; };
   g.onpointermove = e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); a.style.transform = `translateY(${dy}px)`; };
-  g.onpointerup = g.onpointercancel = () => { if (y0 == null) return; y0 = null; a.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)"; if (dy > 90) { a.style.transform = "translateY(100%)"; setTimeout(() => { a.style.transform = ""; a.style.transition = ""; location.hash = backH(); }, 200); } else a.style.transform = ""; };
+  g.onpointerup = g.onpointercancel = () => { if (y0 == null) return; y0 = null; a.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)"; if (dy > 90) { a.style.transform = "translateY(100%)"; setTimeout(() => { a.style.transform = ""; a.style.transition = ""; goH(backH()); }, 200); } else a.style.transform = ""; };
   requestAnimationFrame(detailFrame);
 }
 const backH = () => prevBase === "agaclar" ? "#agaclar" : "#bahce";
@@ -962,12 +974,29 @@ function viewGarden(app) {
   const s = st.settings, td = new Date(), keepS = routeSame ? $("#gcards")?.scrollTop || 0 : 0; // sulayınca liste başa zıplamasın
   app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""}</div></div><a class="iconbtn" href="#agaclar" aria-label="Ağaçlar ve çelikler">${ic("pot")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
-    <div class="gveil${gExp ? " on" : ""}" id="gveil"></div><div class="gbottom${gExp ? " gexp" : ""}"><div class="gdots show" id="gdots"></div><div class="gcards" id="gcards"></div></div>
+    <div class="gveil${gExp ? " on" : ""}" id="gveil"></div><div class="gbottom${gExp ? " gexp" : ""}"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>
     <div class="ghint"><button type="button" class="gfront">Önü bu olsun</button><span>Döndürmek için sürükle · bitirmek için boşluğa dokun</span></div>`;
   if (!routeSame) gExp = false; $("#gveil").onclick = () => gExpand(false);
-  gCards(); if (keepS) $("#gcards").scrollTop = keepS; $(".gbottom").classList.toggle("gexp", gExp); if (!routeSame) dotsHide(2200);
+  gCards(); if (keepS) $("#gcards").scrollTop = keepS; $(".gbottom").classList.toggle("gexp", gExp); if (!routeSame) { dotsShow(); dotsHide(2200); } gTestBar();
   $(".gfront").onclick = e => { e.stopPropagation(); G?.setFront(); };
   if (G) G.sync();
+}
+function cardsHtml(L, k) {
+  if (k === 0) return gEntrance(L);
+  const it = L[k - 1]; if (!it) return "";
+  if (it.kind === "c") return `<div class="card"><div class="gname"><b>Çelikler</b></div>${st.cuttings.filter(c => cAlive(c) > 0).map(c => cutRow(c)).join("")}</div>`;
+  const t = it.t, sp = it.sp, tasks = tasksFor(t).filter(x => x.s !== "info");
+  return `<div class="card"><div class="gname"><b>${esc(t.name)}</b><span>${sp ? esc(sp.tr) : ""}</span><a href="#agac-${t.id}">Ayrıntılar</a></div>${waterRow(t)}</div>`
+    + (tasks.length ? `<div class="card">${tasks.map(x => taskRow({ ...x, t })).join("")}</div>` : "");
+}
+/* Bir durağın kartlarını gizlice çizip yüksekliğini ölçer: kamera daha yola çıkarken o ağacın doğru kadrajını bilir */
+function gFrameOf(k) {
+  const gb = $(".gbottom"), gt = $(".gtop"), cur = $("#gcards"); if (!gb || !gt || !cur || gExp) return null;
+  let m = $("#gmeasure"); if (!m) { m = document.createElement("div"); m.id = "gmeasure"; m.className = "gcards gall"; m.setAttribute("aria-hidden", "true");
+    m.style.cssText = "position:absolute;left:12px;right:12px;top:0;visibility:hidden;pointer-events:none;transition:none"; gb.appendChild(m); }
+  m.classList.toggle("gall", k === 0); m.innerHTML = cardsHtml(gardenStops(), k);
+  const H = innerHeight, r = gb.getBoundingClientRect(), predTop = r.top + cur.offsetHeight - m.offsetHeight; m.innerHTML = "";
+  return [gt.getBoundingClientRect().bottom / H, predTop / H];
 }
 function gCards(enter) { try { gCards0(enter); } catch (err) { console.error(err); const el = $("#gcards"); if (el) { el.classList.remove("moving"); el.innerHTML = `<div class="card small">Kart çizilemedi: ${esc(String(err && err.message || err))}</div>`; } } }
 function gCards0(enter) {
@@ -980,15 +1009,7 @@ function gCards0(enter) {
     dots.querySelectorAll("[data-gs]").forEach(b => b.onclick = () => { if (G) { gApi.onMove(); G.go(+b.dataset.gs); } else { gStop = +b.dataset.gs; gCards(); } });
     gApi.onPos(gStop);
   }
-  let h = "";
-  if (gStop === 0) h = gEntrance(L);
-  else {
-    const it = L[gStop - 1];
-    if (it.kind === "c") h = `<div class="card"><div class="gname"><b>Çelikler</b></div>${st.cuttings.filter(c => cAlive(c) > 0).map(c => cutRow(c)).join("")}</div>`;
-    else { const t = it.t, sp = it.sp, tasks = tasksFor(t).filter(x => x.s !== "info");
-      h = `<div class="card"><div class="gname"><b>${esc(t.name)}</b><span>${sp ? esc(sp.tr) : ""}</span><a href="#agac-${t.id}">Ayrıntılar</a></div>${waterRow(t)}</div>`
-        + (tasks.length ? `<div class="card">${tasks.map(x => taskRow({ ...x, t })).join("")}</div>` : ""); }
-  }
+  const h = cardsHtml(L, gStop);
   el.innerHTML = h; el.classList.remove("moving"); el.scrollTop = 0; bindExpand(el);
   // kartlar alttan, sırayla ve yavaşça gelir (sulayınca yeniden çizilirken değil, bir durağa varınca)
   if (enter && !reduced) { [...el.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 5))); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._et); el._et = setTimeout(() => el.classList.remove("enter"), 1200); }
@@ -999,12 +1020,27 @@ function gCards0(enter) {
     G.setFrame(gt.getBoundingClientRect().bottom / H, gb.getBoundingClientRect().top / H); });
 }
 const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
+/* Hava denemesi: bahçede her hava, saat ve mevsimi elle seçip görmek için. Ayrı anahtarda durur; ağaç verilerine ve yedeğe karışmaz. */
+const WPRE = { gunes: ["Güneşli", 0, 5], parcali: ["Parçalı bulutlu", 2, 45], kapali: ["Kapalı", 3, 95], sis: ["Sisli", 45, 80], cisenti: ["Çisenti", 53, 85],
+  yagmur: ["Yağmur", 63, 95], saganak: ["Sağanak", 82, 100], firtina: ["Fırtına", 95, 100], kar: ["Kar", 73, 90], yogunkar: ["Yoğun kar", 75, 100] };
+const TPRE = { safak: ["Şafak", -.035, 1.95], sabah: ["Sabah", .3, 2.4], ogle: ["Öğle", .6, 3.14], ikindi: ["İkindi", .28, 3.9], batim: ["Gün batımı", .025, 4.3], aksam: ["Akşam", -.09, 4.6], gece: ["Gece", -.5, 5.6] };
+const SPRE = { spring: "İlkbahar", summer: "Yaz", autumn: "Sonbahar", winter: "Kış" };
+let WT = (() => { try { return JSON.parse(localStorage.getItem("bonsai.wtest")) || {}; } catch (e) { return {}; } })();
+const saveWT = () => { try { localStorage.setItem("bonsai.wtest", JSON.stringify(WT)); } catch (e) {} };
+function gTestBar() {
+  $(".gtest")?.remove(); if (!WT.on || !$(".gtop")) return;
+  const row = (k, list, label) => `<div class="chips hs" role="group" aria-label="${label}"><button class="chip ${!WT[k] ? "on" : ""}" data-wt="${k}" data-v="">${k === "s" ? "Bu mevsim" : k === "t" ? "Şimdi" : "Gerçek hava"}</button>${Object.entries(list).map(([v, x]) => `<button class="chip ${WT[k] === v ? "on" : ""}" data-wt="${k}" data-v="${v}">${Array.isArray(x) ? x[0] : x}</button>`).join("")}</div>`;
+  $(".gtop").insertAdjacentHTML("afterend", `<div class="gtest">${row("w", WPRE, "Hava")}${row("t", TPRE, "Saat")}${row("s", SPRE, "Mevsim")}</div>`);
+  document.querySelectorAll("[data-wt]").forEach(b => b.onclick = e => { e.stopPropagation(); const sx = b.parentElement.scrollLeft; WT[b.dataset.wt] = b.dataset.v; saveWT(); G?.sync(); gTestBar();
+    document.querySelector(`.gtest [aria-label="${b.parentElement.getAttribute("aria-label")}"]`).scrollLeft = sx; });
+}
 let gDotT = 0;
 function dotsShow() { clearTimeout(gDotT); $("#gdots")?.classList.add("show"); }
 function dotsHide(ms) { clearTimeout(gDotT); gDotT = setTimeout(() => $("#gdots")?.classList.remove("show"), ms); }
 /* Giriş kartı yukarı kaydırılınca bütün ekranı kaplar; en üstteyken aşağı çekince eski haline döner */
 let gExp = false;
 function gExpand(on) { if (gExp === on && $(".gbottom")?.classList.contains("gexp") === on) return; gExp = on;
+  const gb = $(".gbottom"), top = Math.max($(".gtop")?.getBoundingClientRect().bottom || 0, $(".gtest")?.getBoundingClientRect().bottom || 0); if (gb && on) gb.style.setProperty("--gtb", Math.round(top + 10) + "px");
   $(".gbottom")?.classList.toggle("gexp", on); $("#gveil")?.classList.toggle("on", on); if (on) dotsHide(0); }
 function bindExpand(el) { if (!el || el.dataset.ex) return; el.dataset.ex = 1; let y0 = null, top0 = false;
   el.addEventListener("scroll", () => { if (!gExp && el.scrollTop > 6 && el.scrollHeight > el.clientHeight + 24) gExpand(true); }, { passive: true });
@@ -1128,7 +1164,7 @@ function bindToday() {
   document.querySelectorAll("[data-wc]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const t = tree(b.dataset.wc), u = snapUndo(t); addLog(t, { type: "wirecheck" }); toast("Tel kontrolü kaydedildi", u); route(); }, e));
   document.querySelectorAll("[data-uw]").forEach(b => b.onclick = () => { const [id, w] = b.dataset.uw.split("|"), t = tree(id), u = snapUndo(t); addLog(t, { type: "unwire", wire: w }); toast("Tel söküldü", u); route(); });
   document.querySelectorAll("[data-balc]").forEach(b => b.onclick = () => { tree(b.dataset.balc).balconyOk = true; save(); route(); });
-  const ob = $("#obadd"); if (ob) ob.onclick = () => { const now = today(); [["trident", "Trident"], ["pyracantha", "Pyracantha"], ["juniper", "Ardıç"]].forEach(([sp, n]) => st.trees.push(newTree(sp, n))); save(); toast("3 ağaç eklendi"); location.hash = "#agaclar"; };
+  const ob = $("#obadd"); if (ob) ob.onclick = () => { const now = today(); [["trident", "Trident"], ["pyracantha", "Pyracantha"], ["juniper", "Ardıç"]].forEach(([sp, n]) => st.trees.push(newTree(sp, n))); save(); toast("3 ağaç eklendi"); goH("#agaclar"); };
   const oc = $("#obcity"); if (oc) oc.onclick = () => openLocation();
   const wr = $("#wretry"); if (wr) wr.onclick = () => refresh(true);
 }
@@ -1195,8 +1231,8 @@ function editTree(id, presetSp) {
   const plw = () => { const sp = SPM[f.sp]; if (!sp) { $("#plw").textContent = ""; return; } $("#plw").textContent = sp.place === "out" && f.place === "in" ? "Bu tür dışarıda yaşar; içeride zamanla zayıflar ve ölür." : sp.place === "in" && f.place !== "in" ? `Tropikal: geceler ${T(sp.minC)}°C altına inince içeri al.` : f.place === "balcony" ? "Üstü kapalı balkonlar çoğu zaman az ışık alır." : ""; };
   bindSegs(f); $("[data-seg=place]").addEventListener("click", plw); plw();
   $("#tsv").onclick = () => { if (!SPM[f.sp]) { $("#spbtn").classList.add("need"); toggleSp(true); return toast("Önce türü seç"); } f.name = $("#tn").value.trim() || SPM[f.sp].tr.split(" (")[0]; f.acq = $("#ta").value; const r = $("#tr").value; f.repot = r ? r + "-15" : ""; f.notes = $("#tno").value;
-    if (t0) Object.assign(t0, f); else st.trees.push(f); save(); closeSheet(); toast("Kaydedildi"); if (t0) route(); else location.hash = "#agac-" + f.id; };
-  if ($("#tdel")) $("#tdel").onclick = () => askConfirm(`<b>${esc(t0.name)}</b> ve tüm kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.trees = st.trees.filter(x => x.id !== t0.id); save(); for (const p of await IDB.byTree(t0.id)) await IDB.del(p.id); location.hash = "#agaclar"; });
+    if (t0) Object.assign(t0, f); else st.trees.push(f); save(); closeSheet(); toast("Kaydedildi"); if (t0) route(); else goH("#agac-" + f.id); };
+  if ($("#tdel")) $("#tdel").onclick = () => askConfirm(`<b>${esc(t0.name)}</b> ve tüm kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.trees = st.trees.filter(x => x.id !== t0.id); save(); for (const p of await IDB.byTree(t0.id)) await IDB.del(p.id); goH("#agaclar"); });
 }
 const LT = { water: ["Sulama", "drop"], check: ["Kontrol, gerek yoktu", "check"], feed: ["Gübre", "feed"], prune: ["Budama", "scissors"], trim: ["Uç kısaltma", "scissors"], defol: ["Yaprak alma", "leaf"], wire: ["Tel sarıldı", "wire"], wirecheck: ["Tel kontrol edildi", "wire"], unwire: ["Tel söküldü", "wire"], repot: ["Saksı değişimi", "pot"], pest: ["İlaç / zararlı", "bug"], note: ["Not", "note"] };
 const ACT = Object.keys(LT); Object.entries(OBS).forEach(([k, v]) => LT[k] = [v.l, v.i]);
@@ -1245,7 +1281,7 @@ function batchLog() {
 
 /* ---------- AĞAÇ DETAY ---------- */
 async function viewTree(id) {
-  const t = tree(id), app = $("#app"); if (!t) { location.hash = "#agaclar"; return; }
+  const t = tree(id), app = $("#app"); if (!t) { goH("#agaclar"); return; }
   const sp = SPM[t.sp], photos = await IDB.byTree(id), ws = waterStatus(t);
   const last = photos[photos.length - 1];
   const logs = (t.logs || []).filter(l => l.type !== "check").map(l => ({ ...l, kind: "log" }));
@@ -1488,8 +1524,8 @@ function editCutting(id, presetSp) {
     Object.assign(f, { name: $("#cn").value.trim(), src: $("#csrc").value, count: n, d: $("#cd").value || today(), type: seg.type, place: seg.place, dome: seg.dome === "y", heat: seg.heat === "y", medium: $("#cmed").value.trim(), hormone: $("#chor").value.trim(), container: $("#ccon").value.trim(), notes: $("#cno").value });
     if ($("#crt")) { const ok = v => /^\d+$/.test(v.trim()); if (!ok($("#crt").value) || !ok($("#cdd").value)) return toast("Kök ve kayıp tam sayı olmalı"); f.rooted = +$("#crt").value.trim(); f.dead = +$("#cdd").value.trim(); }
     f.dead = Math.min(f.dead || 0, f.count); f.rooted = Math.min(f.rooted || 0, cAlive(f));
-    if (c0) Object.assign(c0, f); else st.cuttings.push(f); save(); closeSheet(); toast("Kaydedildi"); if (c0) route(); else location.hash = "#celik-" + f.id; };
-  if ($("#cdel")) $("#cdel").onclick = () => askConfirm(`<b>${esc(cName(c0))}</b> ve kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.cuttings = st.cuttings.filter(x => x.id !== c0.id); save(); for (const p of await IDB.byTree(c0.id)) await IDB.del(p.id); location.hash = "#agaclar"; });
+    if (c0) Object.assign(c0, f); else st.cuttings.push(f); save(); closeSheet(); toast("Kaydedildi"); if (c0) route(); else goH("#celik-" + f.id); };
+  if ($("#cdel")) $("#cdel").onclick = () => askConfirm(`<b>${esc(cName(c0))}</b> ve kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.cuttings = st.cuttings.filter(x => x.id !== c0.id); save(); for (const p of await IDB.byTree(c0.id)) await IDB.del(p.id); goH("#agaclar"); });
 }
 function cutLogSheet(c, type = "roots") {
   const o = { type };
@@ -1520,10 +1556,10 @@ function promote(c) {
     t.notes = `${fmtD(c.d)} tarihinde alınan çelikten köklendi.${c.src && tree(c.src) ? " Ana ağaç: " + tree(c.src).name + "." : ""}`;
     t.logs = [{ id: uid(), d: today(), ts: Date.now(), type: "note", note: "Çelikten ağaca geçti" }];
     st.trees.push(t); c.count = Math.max(0, c.count - 1); c.rooted = Math.max(0, (c.rooted || 0) - 1); c.promoted = [...(c.promoted || []), t.id];
-    save(); location.hash = "#agac-" + t.id; toast("Ağaç eklendi"); });
+    save(); goH("#agac-" + t.id); toast("Ağaç eklendi"); });
 }
 async function viewCutting(id) {
-  const c = cut(id), app = $("#app"); if (!c) { location.hash = "#agaclar"; return; }
+  const c = cut(id), app = $("#app"); if (!c) { goH("#agaclar"); return; }
   const sp = SPM[c.sp], photos = await IDB.byTree(id), last = photos[photos.length - 1], g = cStage(c), m = cMoist(c), tasks = cutTasks(c);
   const items = [...(c.logs || []).filter(l => l.type !== "check").map(l => ({ ...l, kind: "log" })), ...photos.map(p => ({ ...p, kind: "photo" }))].sort((a, b) => b.ts - a.ts).slice(0, 80);
   const src = c.src && tree(c.src);
@@ -1616,7 +1652,7 @@ function viewSpeciesList(app) {
   document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { spFilter = b.dataset.g; document.querySelectorAll("[data-g]").forEach(x => x.classList.toggle("on", x === b)); draw(); });
 }
 function viewSpecies(id) {
-  const s = SPM[id], app = $("#app"); if (!s) { location.hash = "#turler"; return; }
+  const s = SPM[id], app = $("#app"); if (!s) { goH("#turler"); return; }
   const sec = (t, v) => v ? `<h3>${t}</h3><p>${sx(v, s)}</p>` : "";
   app.innerHTML = `<div class="top det"><a class="iconbtn" href="#turler" aria-label="Geri">${ic("back")}</a><div class="grow"><h1 style="font-size:26px">${esc(s.tr)}</h1><div class="sub">${esc(s.en)} · <i>${esc(s.lat)}</i></div></div></div>
   <div class="card"><div class="btns" style="gap:6px"><span class="tag ${s.place === "in" ? "" : "moss"}">${s.place === "out" ? "Dış mekân" : s.place === "in" ? "İç mekân" : "İç / dış"}</span><span class="tag frost">${T(s.minC)}°C altında koru</span><span class="tag">susuzluk ${drops(s.thirst)}</span><span class="tag">${s.level}</span><span class="tag">saksı ${s.repotY[0]}–${s.repotY[1]} yılda bir</span>${s.verified ? '<span class="tag moss">kaynaklarla tek tek doğrulandı</span>' : '<span class="tag">genel rehber bilgisi</span>'}</div><p class="small" style="margin:10px 0 0"><b>Işık:</b> ${esc(s.sun)}</p></div>
@@ -1659,9 +1695,12 @@ function viewSettings(app) {
     <label class="chk" style="margin-bottom:10px"><label><input type="checkbox" id="xph">Fotoğrafları da ekle</label></label>
     <div class="btns eq"><button class="btn" id="xout">Yedeği indir</button><label class="btn" style="position:relative">Yedekten yükle<input type="file" accept="application/json,.json" id="xin" style="position:absolute;inset:0;opacity:0"></label></div><button class="btn ghost" id="xreset" style="width:100%;margin-top:10px;color:var(--clay)">Her şeyi sil</button>`)}
   ${acc("metin", "Metinden ekle", "Claude'un hazırladığı kaydı yapıştır", `<p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns eq" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div>`)}
+  ${G3D ? acc("wtest", "Hava denemesi", WT.on ? "Açık · bahçenin üstünde seçiciler" : "Kapalı", `<p class="small muted" style="margin:0 0 10px">Bahçede yağmur, kar, sis, fırtına gibi her havayı, günün her saatini ve her mevsimi elle seçip görmek için. Ağaçlarının kayıtlarına ve sulama tahminine dokunmaz.</p>
+    <label class="chk"><label><input type="checkbox" id="wton" ${WT.on ? "checked" : ""}>Bahçede deneme seçicilerini göster</label></label>`) : ""}
   ${acc("su", "Su tahmini nasıl çalışıyor?", "Buharlaşma, saksı ve öğrenilen eşik", `<p class="small" style="margin:0">Her gün için havadan buharlaşma (ET₀, mm) alınır; saksı boyu, toprak, türün susuzluğu ve mevsimle çarpılıp son sulamadan beri toplanır. "Suladım" dediğin anlardaki toplam, o ağacın kuruma eşiği olarak öğrenilir; "Gerek yoktu" dediğinde eşik yukarı kayar. Bu bir tahmin: amacı ne zaman kontrol edeceğini söylemek, parmak testinin yerini almak değil.</p>`)}
   ${acc("kaynak", "Kaynaklar", Object.keys(SRC).length + 1 + " kaynak", `<ul class="small" style="margin:0;padding-left:18px">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${x.t}</a></li>`).join("")}<li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo hava ve iklim verisi</a></li></ul>`)}`;
   bindAcc();
+  if ($("#wton")) $("#wton").onchange = e => { WT = e.target.checked ? { on: true } : {}; saveWT(); G?.sync(); route(); if (WT.on) toast("Bahçede havayı, saati ve mevsimi seçebilirsin"); };
   drawPush();
   $("#madd").onclick = () => { let j; try { j = JSON.parse($("#mtxt").value.trim().replace(/^```\w*|```$/g, "")); } catch (e) { return toast("Metin okunamadı"); }
     const fix = (o, base) => { const x = { ...base, ...o, id: o.id || uid() }; x.logs = (o.logs || []).map(l => ({ id: l.id || uid(), d: l.d, ts: l.ts || parseD(l.d).getTime() + 12 * 3600e3, type: l.type, note: l.note || "" })); return x; };
@@ -1676,7 +1715,7 @@ function viewSettings(app) {
   $("#xin").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.v !== 1 || !Array.isArray(j.trees)) throw 0;
     for (const p of j.photos || []) { const b = await (await fetch(p.data)).blob(); await IDB.put({ id: p.id, tree: p.tree, d: p.d, ts: p.ts, blob: b }); }
     delete j.photos; if (j.settings?.push) { j.settings.push.on = false; j.settings.push.key = null; j.settings.push.err = ""; } st = j; save(); toast("Yedek yüklendi"); await refresh(true); } catch (er) { toast("Bu dosya okunamadı"); } };
-  $("#xreset").onclick = () => askConfirm("Bütün ağaçlar, çelikler, kayıtlar ve fotoğraflar bu cihazdan silinecek; bildirimler de kapanır.", "Hepsini sil", async () => { if (pset().on) await pushOff(); for (const p of await IDB.all()) await IDB.del(p.id); st = { v: 1, settings: {}, trees: [], weather: null }; save(); location.hash = "#bugun"; route(); });
+  $("#xreset").onclick = () => askConfirm("Bütün ağaçlar, çelikler, kayıtlar ve fotoğraflar bu cihazdan silinecek; bildirimler de kapanır.", "Hepsini sil", async () => { if (pset().on) await pushOff(); for (const p of await IDB.all()) await IDB.del(p.id); st = { v: 1, settings: {}, trees: [], weather: null }; save(); goH("#bugun"); route(); });
 }
 
 /* ---------- açılış ---------- */

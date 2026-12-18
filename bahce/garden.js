@@ -391,7 +391,8 @@ export function mount(host, api) {
   const moon = new THREE.Mesh(new THREE.CircleGeometry(6, 32), new THREE.MeshBasicMaterial({ color: 0xf3efe2, fog: false, transparent: true, opacity: 0 })); scene.add(moon);
   // yağmur / kar
   let fall = null;
-  function setFall(kind) {
+  function setFall(kind, amt = 1) {
+    if (fall && fall.userData.kind === kind) { fall.geometry.setDrawRange(0, Math.round(fall.userData.n * amt) * (kind === "snow" ? 1 : 2)); fall.material.opacity = kind === "snow" ? .9 : .25 + .2 * amt; return; }
     if (fall) { scene.remove(fall); fall.geometry.dispose(); fall = null; } if (!kind) return;
     const n = kind === "snow" ? 2500 : 3000, pos = new Float32Array(n * (kind === "snow" ? 3 : 6));
     for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 16, y = Math.random() * 9, z = (Math.random() - .5) * 16;
@@ -399,12 +400,13 @@ export function mount(host, api) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     fall = kind === "snow" ? new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: .035, transparent: true, opacity: .9, depthWrite: false }))
       : new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d4e2, transparent: true, opacity: .35 }));
-    fall.userData.kind = kind; fall.frustumCulled = false; scene.add(fall);
+    fall.userData.kind = kind; fall.userData.n = n; fall.frustumCulled = false; scene.add(fall); setFall(kind, amt);
   }
 
+  function applyWeatherCode() { const c = (api.weather() || {}).weather_code ?? 0; SKY.snowy = (c >= 71 && c <= 77) || c === 85 || c === 86; }
   function applyWeather() {
-    const w = api.weather() || {}, ll = api.latlon(), now = new Date();
-    const { el, az } = ll ? sunPos(now, ll[0], ll[1]) : { el: .6, az: 2.2 };
+    const w = api.weather() || {}, ll = api.latlon(), now = new Date(), so = api.sun?.();
+    const { el, az } = so || (ll ? sunPos(now, ll[0], ll[1]) : { el: .6, az: 2.2 });
     SKY.el = el; SKY.night = el < -.06; SKY.cloud = clamp((w.cloud_cover ?? 20) / 100, 0, 1);
     const code = w.weather_code ?? 0; SKY.snowy = (code >= 71 && code <= 77) || code === 85 || code === 86;
     const rainy = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
@@ -433,13 +435,17 @@ export function mount(host, api) {
     if (SKY.night) clouds.material.color.set(0x2a3346);
     stars.material.opacity = SKY.night ? 1 - SKY.cloud : 0; moon.material.opacity = SKY.night ? 1 - SKY.cloud * .8 : 0;
     moon.position.set(-60, 120, -180); moon.lookAt(0, 0, 0);
-    renderer.toneMappingExposure = SKY.night ? 1.12 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud);
+    renderer.toneMappingExposure = SKY.night ? 1.12 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud); SKY.expBase = renderer.toneMappingExposure;
     lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; applyLampLights();
     // incelemede ağaca vuran ışık o anki ışığa uysun: gece fener sarısı, gündüz güneşin rengi
     if (lanternLight.intensity) { keyL.color.set(0xffb45a); keyL.intensity = 1.1; } else { keyL.color.copy(sunL.color); keyL.intensity = .5 + .25 * sunL.intensity; }
     if (house) { const sj = house.userData.shoji, lit = !!lanternLight.intensity; // gece şoji içeriden yanar, sisin arkasında kaybolmaz
       if (sj.fog === lit) { sj.fog = !lit; sj.needsUpdate = true; } sj.color.set(lit ? 0x1a140e : 0xffffff); sj.emissiveIntensity = lit ? 1.4 : 0; }
-    setFall(SKY.snowy ? "snow" : rainy ? "rain" : null);
+    // şiddet hava kodundan: çisenti az, sağanak ve fırtına çok; kar da öyle
+    const amt = SKY.snowy ? (code === 75 || code === 86 ? 1 : code === 73 ? .7 : code === 77 ? .3 : .45)
+      : code >= 95 || code === 65 || code === 82 ? 1 : code === 63 || code === 81 ? .75 : code >= 51 && code <= 55 ? .3 : .55;
+    setFall(SKY.snowy ? "snow" : rainy ? "rain" : null, amt);
+    SKY.storm = code >= 95; SKY.hemiBase = hemi.intensity;
     shadowAt = -1; dirty = true;
   }
 
@@ -593,6 +599,8 @@ export function mount(host, api) {
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
     if (!dragging && bt === 0 && btTo === 0 && lastStop !== target && Math.abs(pos - target) < .025 && Math.abs(vel) < .25 && Number.isInteger(target)) { lastStop = target; settle(); }
+    if (SKY.storm) { /* fırtınada ara ara şimşek: kısa çift parlama */ if (!SKY.nf || t > SKY.nf + 400) SKY.nf = t + 3500 + Math.random() * 7000; const f = t > SKY.nf && t < SKY.nf + 90 || t > SKY.nf + 180 && t < SKY.nf + 260 ? 1 : 0;
+      const hb = SKY.hemiBase ?? hemi.intensity; if (f) { hemi.intensity = hb + 3; renderer.toneMappingExposure = (SKY.expBase ?? 1) * 1.6; } else if (hemi.intensity !== hb) { hemi.intensity = hb; renderer.toneMappingExposure = SKY.expBase ?? 1; } dirty = true; }
     if (fall) { const p = fall.geometry.attributes.position, snow = fall.userData.kind === "snow", sp = snow ? .6 : 7;
       for (let i = 0; i < p.count; i += snow ? 1 : 2) { let y = p.getY(i) - sp * dt; let x = p.getX(i) + (snow ? Math.sin(t / 900 + i) * .003 : 0);
         if (y < 0) y += 9; p.setXY(i, x, y); if (!snow) p.setXY(i + 1, x + .02, y - .28); }
@@ -661,7 +669,9 @@ export function mount(host, api) {
   function frameFor(top, bot, noCache) { const f = fit(top, bot); fr.toOff = f.off; fr.toBack = f.back; if (noCache) { kick(); return; } fr.top = top;
     const key = bench && btTo ? "b" : Math.round(target); if (!dragging && Math.abs(pos - target) < .03 && bt === btTo) frCache[key] = f; kick(); }
   // yola çıkarken: hedefin kadrajı biliniyorsa o, bilinmiyorsa kısa kart kadrajı (yakın). Kartlar gelince gerekirse uzaklaşır.
-  function aimFrame(key) { const f = frCache[key] || { off: fit(fr.top, .69).off, back: 0 }; fr.toOff = f.off; fr.toBack = f.back; kick(); }
+  function aimFrame(key) {
+    let f = null; if (key !== -1) { const r = api.frameOf?.(key === "b" ? stops.length : key); if (r) f = fit(r[0], r[1]); } // kartlar önceden ölçülür
+    f = f || frCache[key] || { off: fit(fr.top, .69).off, back: 0 }; fr.toOff = f.off; fr.toBack = f.back; kick(); }
   function applyOffset() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; cam.setViewOffset(w, h, 0, h * fr.off, w, h); cam.updateProjectionMatrix(); }
   let bd = false;
   function drawBackdrop() { fr.off = fr.toOff; fr.back = fr.toBack; applyOffset(); captureBackground(); showMat.uniforms.m.value = 1; renderer.setRenderTarget(null); pass(showMat, null); }
@@ -681,8 +691,8 @@ export function mount(host, api) {
 
   let sig = "";
   function sync() {
-    const s2 = api.season(); const list = api.stops();
-    const nsig = s2 + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "")).join(",");
+    const s2 = api.season(); const list = api.stops(); applyWeatherCode();
+    const nsig = s2 + (SKY.snowy ? "*" : "") + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "")).join(",");
     if (s2 !== season) { season = s2; M = materials(season); world.clear(); buildStatic(); }
     if (nsig !== sig) { const first = !sig, nT = list.filter(x => x.kind !== "c").length, wantB = btTo === 1 || (first && Math.round(pos) === nT + 1); sig = nsig; buildStops(list);
       if (bench && (wantB || btTo)) { pos = target = 0; bt = btTo = btDone = 1; } else { bt = btTo = 0; btDone = 0; target = pos = clamp(Math.round(pos), 0, stops.length - 1); }
@@ -704,7 +714,7 @@ export function mount(host, api) {
     pause() { running = false; }, resume() { if (running || bd) return; running = true; dirty = true; resize(); kick(); },
     render() { if (insp) return drawInspect(); placeCam(); renderer.render(scene, cam); },
     screenOf(k) { const st = k === stops.length ? bench : stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
-    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
+    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ fr: [+fr.toOff.toFixed(3), +fr.toBack.toFixed(3)], bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
     dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
   };
 }
