@@ -398,7 +398,7 @@ body.g3d{pointer-events:none}body.g3d>*{pointer-events:auto}body.g3d>.niwa{point
 body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload,body.g3d #app>.ghint,body.ginspect #app>.gbottom{pointer-events:none}
 .gtop{position:relative;z-index:2}
 .gtop h1,.gtop .sub{text-shadow:0 0 12px color-mix(in srgb,var(--bg) 85%,transparent),0 0 2px color-mix(in srgb,var(--bg) 70%,transparent)}
-.gtop .sub{color:var(--ink)}.gbeta{border:0;color:inherit;font-family:inherit;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.gtop .sub{color:var(--ink)}
 .gload{position:fixed;left:0;right:0;top:44%;text-align:center;font-family:Mincho,Georgia,serif;font-size:17px;color:var(--ink);text-shadow:0 0 10px var(--bg)}
 .gbottom{z-index:3;transform:translate3d(0,0,0);transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .4s;position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
 /* inceleme: kartlar aşağı kayıp kaybolur, ağaç kameranın önünde döner */
@@ -415,12 +415,14 @@ body.g3d .gdots.live button{transition:none}
 .gcards{max-height:44vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;transition:opacity .22s,transform .22s}
 .gcards::-webkit-scrollbar{display:none}.gcards>*{margin-bottom:10px}.gcards>*:last-child{margin-bottom:0}
 .gcards.moving{opacity:0;transform:translateY(14px);pointer-events:none}
-.gcards .qr .av{display:none}.gcards .qr{padding-left:0}
+.gcards:not(.gall) .qr .av{display:none}.gcards:not(.gall) .qr{padding-left:0}
+.gcards .gh{font-family:Mincho,Georgia,serif;font-weight:500;font-size:18px;margin:0 0 4px}
+.gcards.gall [data-tid]{cursor:pointer}
 .gname{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;flex-wrap:wrap}
 .gname b{font-family:Mincho,Georgia,serif;font-weight:500;font-size:23px}.gname span{color:var(--mute);font-size:14px}.gname a{margin-left:auto;font-size:14px;font-weight:600;color:var(--moss);text-decoration:none}
 .gsum h2{font-family:Mincho,Georgia,serif;font-weight:500;font-size:24px;margin:0}
 .gswipe{margin:10px 0 0!important;color:var(--mute)}
-.gcards .qr .nm{display:none}
+.gcards:not(.gall) .qr .nm{display:none}
 body.g3d::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 150px);z-index:1;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 72%,transparent),transparent)}
 /* 3D'nin üstünde canlı bulanıklık (backdrop-filter) iPhone'da her karede yeniden hesaplanır: hem yavaşlatır hem katmanları kaybettirebilir.
    Bahçede yüzeyler bulanıksız, biraz daha opak */
@@ -428,10 +430,17 @@ body.g3d .card,body.g3d .al,body.g3d .iconbtn,body.g3d .nav,body.g3d .gdots butt
 body.g3d .gcards .card{background:color-mix(in srgb,var(--solid) 90%,transparent)}
 body.g3d .gcards .al.frost{background:color-mix(in srgb,var(--frostbg) 94%,transparent)}body.g3d .gcards .al.clay{background:color-mix(in srgb,var(--claybg) 94%,transparent)}body.g3d .gcards .al.sun{background:color-mix(in srgb,var(--sunbg) 94%,transparent)}body.g3d .gcards .al.moss{background:color-mix(in srgb,var(--mossbg) 94%,transparent)}
 body.g3d .nav{background:color-mix(in srgb,var(--bg) 92%,transparent)}body.g3d .iconbtn{background:color-mix(in srgb,var(--solid) 88%,transparent)}
-.gfps{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 96px);z-index:5;font:600 12px ui-monospace,monospace;background:rgba(0,0,0,.6);color:#fff;padding:4px 8px;border-radius:8px}
-.gentry{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
-.gentry b{display:block;font-family:Mincho,Georgia,serif;font-weight:500;font-size:20px}.gentry small{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}
-.gentry svg{width:28px;height:28px;color:var(--moss);flex:none}
+/* Takvim, Türler, Ayarlar, Ağaçlar: bahçenin bulanık son karesi arkada, üstünde okunurluk için hafif kâğıt rengi */
+body.gglass .niwa{display:none}
+body.gglass #garden3d::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 52%,transparent)}
+/* ağaç ve çelik ayrıntısı: kamera o kaidede, ayrıntılar alttan cam panelde */
+body.gdetail #app{pointer-events:auto;position:fixed;left:0;right:0;bottom:0;top:40dvh;max-width:600px;margin:0 auto;z-index:4;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;
+  background:color-mix(in srgb,var(--bg) 93%,transparent);border-radius:26px 26px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.14),0 0 0 1px var(--edge);padding:0 16px calc(env(safe-area-inset-bottom) + 96px)}
+body.gdetail #app::-webkit-scrollbar{display:none}
+body.gdetail .gtop,body.gdetail::before{display:none}
+.ggrab{position:sticky;top:0;z-index:3;height:26px;margin:0 -16px 4px;display:flex;justify-content:center;align-items:center;touch-action:none;cursor:grab;background:linear-gradient(color-mix(in srgb,var(--bg) 93%,transparent) 60%,transparent)}
+.ggrab i{width:40px;height:5px;border-radius:3px;background:var(--line);box-shadow:0 0 0 1px var(--edge)}
+.gshield{display:none}body.gdetail .gshield{display:block;position:fixed;left:0;right:0;top:0;height:40dvh;z-index:3;pointer-events:auto}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.tc,.hero0,.iconbtn,.wcard{background:var(--solid)}}
 @media (prefers-reduced-transparency:reduce){.card,.tc,.hero0,.iconbtn,.sheet,.wcard,.nav{background:var(--solid);backdrop-filter:none;-webkit-backdrop-filter:none}}
 </style>
@@ -850,23 +859,35 @@ function tasksFor(t, m = curMonth()) {
 }
 
 /* ---------- gezinme ---------- */
-const TABS = [["bugun", "Bugün", "today"], ["agaclar", "Ağaçlar", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
+/* Bahçe ana ekran: 3D çizim çalışan cihazda Bugün ve Ağaçlar bahçenin içinde. 3D açılamazsa eski 5 sekmeli düzen yedek olarak çalışır. */
+let G3D = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } })();
+const TABS5 = [["bugun", "Bugün", "today"], ["agaclar", "Ağaçlar", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
+const TABS4 = [["bahce", "Bahçe", "tree"], ["takvim", "Takvim", "cal"], ["turler", "Türler", "book"], ["ayarlar", "Ayarlar", "gear"]];
+const homeH = () => G3D ? "#bahce" : "#bugun";
+let prevBase = null;
 let lastHash = null;
 let routeSame = false, qOrder = null, justDone = null;
-function route() { if (typeof seasonKey === "function") document.documentElement.dataset.season = seasonKey(); const h = (location.hash || "#bugun").slice(1); const base = h.split("-")[0];
-  if (base !== "bahce" && document.body.classList.contains("g3d")) leaveGarden();
-  const same = h === lastHash, y = window.scrollY; lastHash = h; routeSame = same;
-  $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (base === "agac" && id === "agaclar") || (base === "tur" && id === "turler") || (base === "celik" && id === "agaclar") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
+function route() { if (typeof seasonKey === "function") document.documentElement.dataset.season = seasonKey();
+  let h = (location.hash || homeH()).slice(1); let base = h.split("-")[0];
+  if (G3D && base === "bugun") { history.replaceState(null, "", "#bahce"); h = base = "bahce"; }
+  if (!G3D && base === "bahce") { history.replaceState(null, "", "#bugun"); h = base = "bugun"; }
+  const same = h === lastHash, y = window.scrollY; if (!same) prevBase = lastHash ? lastHash.split("-")[0] : null; lastHash = h; routeSame = same;
+  // bahçenin durumu: canlı (bahçe), ağaç paneli (ağaç/çelik ayrıntısı), bulanık arka plan (diğer sayfalar), kapalı (3D yok)
+  gardenMode(!G3D ? "off" : base === "bahce" ? "live" : base === "agac" || base === "celik" ? "detail" : "glass");
+  const TABS = G3D ? TABS4 : TABS5, inGarden = ["bahce", "agaclar", "agac", "celik"].includes(base);
+  $("#nav").style.gridTemplateColumns = `repeat(${TABS.length},1fr)`;
+  $("#nav").innerHTML = TABS.map(([id, l, i]) => `<a href="#${id}" class="${base === id || (G3D && id === "bahce" && inGarden) || (!G3D && (base === "agac" || base === "celik") && id === "agaclar") || (base === "tur" && id === "turler") ? "on" : ""}">${ic(i)}${l}</a>`).join("");
   const app = $("#app"); if (!same) window.scrollTo(0, 0);
   // yeniden çizim sırasında sayfa boyu bir an kısalıp kaydırmayı sıfırlamasın
   if (same) app.style.minHeight = app.offsetHeight + "px";
   const keep = () => { if (same) { window.scrollTo(0, y); app.style.minHeight = ""; } };
   let r;
-  if (base === "agac") r = viewTree(h.slice(5));
+  if (base === "agac") { gFocus("t", h.slice(5)); r = viewTree(h.slice(5)); }
   else if (base === "tur") r = viewSpecies(h.slice(4));
-  else if (base === "celik") r = viewCutting(h.slice(6));
+  else if (base === "celik") { gFocus("c"); r = viewCutting(h.slice(6)); }
   else r = ({ bahce: viewGarden, bugun: viewToday, agaclar: viewTrees, takvim: viewCal, turler: viewSpeciesList, ayarlar: viewSettings }[base] || viewToday)(app);
-  if (r && r.then) r.then(keep); else keep();
+  const after = () => { keep(); if (G3D && (base === "agac" || base === "celik")) detailPanel(!same); };
+  if (r && r.then) r.then(after); else after();
 }
 window.addEventListener("hashchange", () => { if ($("#ov").classList.contains("on")) closeSheet(); route(); });
 
@@ -889,28 +910,52 @@ const gApi = {
   // noktalar kameranın konumunu izler: aktif nokta kayarken genişliği iki nokta arasında yumuşakça geçer
   onPos: p => { const b = document.querySelectorAll("#gdots button"); b.forEach((x, i) => { const k = Math.max(0, 1 - Math.abs(p - i)); x.style.width = (8 + 16 * k).toFixed(1) + "px"; x.style.opacity = (.55 + .45 * k).toFixed(2); }); },
 };
-function leaveGarden() { document.body.classList.remove("g3d", "ginspect"); G?.inspect(false); G?.pause(); const h = $("#garden3d"); if (h) h.hidden = true; }
+let gMode = "off";
+function gardenMode(m) {
+  const b = document.body.classList; if (m !== "live") { b.remove("ginspect"); G?.inspect(false); }
+  b.toggle("g3d", m === "live" || m === "detail"); b.toggle("gdetail", m === "detail"); b.toggle("gglass", m === "glass");
+  let host = $("#garden3d"); if (m !== "off" && !host) { host = document.createElement("div"); host.id = "garden3d"; document.body.prepend(host); }
+  if (host) host.hidden = m === "off";
+  const was = gMode; gMode = m;
+  if (m === "off") { G?.pause(); return; }
+  ensureGarden();
+  if (!G) return;
+  if (m === "glass") { if (was !== "glass") G.backdrop(true); }
+  else { G.backdrop(false); G.resume(); }
+}
+function ensureGarden() {
+  if (G || gLoading || !G3D) return; gLoading = true;
+  import("./bahce/garden.js").then(m => { gLoading = false; G = m.mount($("#garden3d"), gApi); window.__G = G; gCards(); const l = $("#gload"); if (l) l.hidden = true;
+      if (gMode === "glass") G.backdrop(true); else if (gMode === "off") G.pause(); else if (gMode === "detail") { G.go(gStop); detailFrame(); } })
+    .catch(err => { gLoading = false; console.error(err); G3D = false; toast("3D bahçe açılamadı; klasik görünüme geçildi"); route(); });
+}
+// ağaç ya da çelik ayrıntısı açılınca kamera o kaideye gider
+function gFocus(kind, id) { if (!G3D) return; const L = gardenStops(); const k = kind === "c" ? L.findIndex(x => x.kind === "c") + 1 : L.findIndex(x => x.kind === "t" && x.id === id) + 1;
+  if (k > 0) { gStop = k; try { sessionStorage.setItem("gStop", k); } catch (e) {} G?.go(k); } }
+function detailFrame() { const a = $("#app"); if (!G || !a) return; const H = innerHeight; G.setFrame((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0) / H + .05, a.getBoundingClientRect().top / H, true); }
+/* ağaç paneli: alttan cam panel; tutamaçtan aşağı çekince ya da üstte görünen bahçeye dokununca kapanır */
+function detailPanel(fresh) {
+  const a = $("#app"); if (!a) return;
+  if (fresh && !reduced) a.animate([{ transform: "translateY(40%)", opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+  if (!a.querySelector(".ggrab")) a.insertAdjacentHTML("afterbegin", `<div class="ggrab" aria-hidden="true"><i></i></div>`);
+  const back = backH(); a.querySelectorAll('.top.det a[aria-label="Geri"]').forEach(x => x.setAttribute("href", back));
+  let sh = $("#gshield"); if (!sh) { sh = document.createElement("div"); sh.id = "gshield"; sh.className = "gshield"; document.body.appendChild(sh); sh.onclick = () => { location.hash = backH(); }; }
+  const g = a.querySelector(".ggrab"); let y0 = null, dy = 0;
+  g.onpointerdown = e => { y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); a.style.transition = "none"; };
+  g.onpointermove = e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); a.style.transform = `translateY(${dy}px)`; };
+  g.onpointerup = g.onpointercancel = () => { if (y0 == null) return; y0 = null; a.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)"; if (dy > 90) { a.style.transform = "translateY(100%)"; setTimeout(() => { a.style.transform = ""; a.style.transition = ""; location.hash = backH(); }, 200); } else a.style.transform = ""; };
+  requestAnimationFrame(detailFrame);
+}
+const backH = () => prevBase === "agaclar" ? "#agaclar" : "#bahce";
 function viewGarden(app) {
-  document.body.classList.add("g3d");
-  let host = $("#garden3d"); if (!host) { host = document.createElement("div"); host.id = "garden3d"; document.body.prepend(host); } host.hidden = false;
-  const s = st.settings, td = new Date();
-  app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""} · <button class="gbeta" id="gbeta" aria-label="Deneme: dokununca hız göstergesi">deneme</button></div></div><a class="iconbtn" href="#bugun" aria-label="Bugün sayfasına dön">${ic("x")}</a></div>
+  const s = st.settings, td = new Date(), keepS = routeSame ? $("#gcards")?.scrollTop || 0 : 0; // sulayınca liste başa zıplamasın
+  app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""}</div></div><a class="iconbtn" href="#agaclar" aria-label="Ağaçlar ve çelikler">${ic("pot")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
     <div class="gbottom"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>
     <div class="ghint"><button type="button" class="gfront">Önü bu olsun</button><span>Döndürmek için sürükle · bitirmek için boşluğa dokun</span></div>`;
-  gCards();
+  gCards(); if (keepS) $("#gcards").scrollTop = keepS;
   $(".gfront").onclick = e => { e.stopPropagation(); G?.setFront(); };
-  $("#gbeta").onclick = () => { if (window.__gfps) { clearInterval(window.__gfps); window.__gfps = 0; $("#gfps")?.remove(); return; }
-    const d = document.createElement("div"); d.id = "gfps"; d.className = "gfps"; document.body.appendChild(d); let n = 0, t0 = performance.now();
-    const tick = () => { n++; if (window.__gfps) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-    window.__gfps = setInterval(() => { const t = performance.now(), i = G?.info?.() || {}; d.textContent = `${Math.round(n * 1000 / (t - t0))} fps · ${i.calls ?? "-"} çizim · ${Math.round((i.tris || 0) / 1000)}k üçgen`; n = 0; t0 = t; }, 1000); };
-  if (G) { G.resume(); G.sync(); return; }
-  if (gLoading) return;
-  const ok = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } })();
-  if (!ok) { $("#gload").textContent = "Bu cihazda 3D çizim açılamadı. Bugün sayfası her zamanki gibi çalışıyor."; return; }
-  gLoading = true;
-  import("./bahce/garden.js").then(m => { gLoading = false; G = m.mount(host, gApi); window.__G = G; gCards(); const l = $("#gload"); if (l) l.hidden = true; if (!document.body.classList.contains("g3d")) G.pause(); })
-    .catch(err => { gLoading = false; console.error(err); const l = $("#gload"); if (l) l.textContent = "Bahçe yüklenemedi. İnternet bağlantını kontrol edip yeniden dene."; });
+  if (G) G.sync();
 }
 function gCards() { try { gCards0(); } catch (err) { console.error(err); const el = $("#gcards"); if (el) { el.classList.remove("moving"); el.innerHTML = `<div class="card small">Kart çizilemedi: ${esc(String(err && err.message || err))}</div>`; } } }
 function gCards0() {
@@ -924,12 +969,8 @@ function gCards0() {
     gApi.onPos(gStop);
   }
   let h = "";
-  if (gStop === 0) {
-    const al = [...alerts(), ...cutAlerts()], { head, sub } = sumParts(al), c = st.weather?.cur || {};
-    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır, ekranın kenarına ya da bir ağaca dokun.${L.some(x => x.kind === "c") ? " Çeliklerin sağdaki tezgâhta." : ""}</p></div>`
-      + al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p></div></div>`).join("")
-      ;
-  } else {
+  if (gStop === 0) h = gEntrance(L);
+  else {
     const it = L[gStop - 1];
     if (it.kind === "c") h = `<div class="card"><div class="gname"><b>Çelikler</b></div>${st.cuttings.filter(c => cAlive(c) > 0).map(c => cutRow(c)).join("")}</div>`;
     else { const t = it.t, sp = it.sp, tasks = tasksFor(t).filter(x => x.s !== "info");
@@ -937,12 +978,44 @@ function gCards0() {
         + (tasks.length ? `<div class="card">${tasks.map(x => taskRow({ ...x, t })).join("")}</div>` : ""); }
   }
   el.innerHTML = h; el.classList.remove("moving"); el.scrollTop = 0;
+  el.classList.toggle("gall", gStop === 0); fillCovers();
   bindToday(); bindCutRows();
   // ağaç, başlık ile kartlar arasındaki boşluğa yerleşsin
   requestAnimationFrame(() => { const H = innerHeight, gb = $(".gbottom"), gt = $(".gtop"); if (!G || !gb || !gt) return;
     G.setFrame(gt.getBoundingClientRect().bottom / H, gb.getBoundingClientRect().top / H); });
 }
 const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
+/* Giriş durağı: Bugün sayfasının tamamı. Bir ağacın adına ya da işine dokununca kamera o ağaca gider. */
+function gEntrance(L) {
+  const s = st.settings, al = [...alerts(), ...cutAlerts()], { head, sub } = sumParts(al), c = st.weather?.cur || {};
+  let h = "";
+  if (s.lat == null || !st.trees.length) h += onboarding();
+  h += `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır, ekranın kenarına ya da bir ağaca dokun.${L.some(x => x.kind === "c") ? " Çeliklerin sağdaki tezgâhta." : ""}</p></div>`;
+  h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${a.k === "balc" ? `<button class="btn ghost" style="margin-top:8px;min-height:36px" data-balc="${a.t.id}">Güneş alıyor, gizle</button>` : ""}</div></div>`).join("");
+  if (st.trees.length) {
+    const wo = t => { const w = waterStatus(t); return (w.last && w.last.d === today()) || w.checkedToday ? 3.5 : WORDER[w.state]; };
+    let sorted = [...st.trees].sort((a, b) => wo(a) - wo(b));
+    if (routeSame && qOrder) { const ix = id => { const i = qOrder.indexOf(id); return i < 0 ? 1e3 : i; }; sorted = [...st.trees].sort((a, b) => ix(a.id) - ix(b.id)); }
+    qOrder = sorted.map(t => t.id);
+    h += `<div class="card"><h3 class="gh">Su</h3>${sorted.map(waterRow).join("")}<p class="tiny muted hint">Bakıp gerek görmediysen düğmeye basılı tut.</p></div>`;
+    const all = st.trees.flatMap(t => tasksFor(t).map(x => ({ ...x, t }))), doL = all.filter(x => x.s !== "info"), info = all.filter(x => x.s === "info");
+    h += `<div class="card"><h3 class="gh">${MONL[curMonth() - 1]} · yapılacaklar</h3>${doL.length ? doL.map(taskRow).join("") : `<p class="muted small" style="margin:0">Bu ay acil bir iş yok. Bol güneş, doğru su.</p>`}</div>`;
+    if (info.length) h += `<details class="card"><summary style="font-weight:700;cursor:pointer;min-height:28px">Bu ayın notları (${info.length})</summary>${info.map(taskRow).join("")}</details>`;
+  }
+  if ((st.cuttings || []).some(x => cAlive(x) > 0)) h += `<div class="card"><h3 class="gh">Çelikler</h3>${st.cuttings.filter(x => cAlive(x) > 0).map(cutRow).join("")}</div>`;
+  if (st.weather) h += `<div class="card"><h3 class="gh">Hafta</h3>${weekStrip()}</div>`;
+  return h;
+}
+// giriş kartında ağaç adı, iş satırı ya da çelik: sayfa açmak yerine kamerayı oraya götürür
+document.addEventListener("click", e => {
+  const el = $("#gcards"); if (!G || gMode !== "live" || gStop !== 0 || !el || !el.contains(e.target) || e.target.closest("button,summary,input")) return;
+  const a = e.target.closest('a[href^="#agac-"],a[href^="#celik-"]'), row = e.target.closest("[data-tid]"), L = gardenStops();
+  let k = -1;
+  if (a && a.getAttribute("href").startsWith("#agac-")) k = L.findIndex(x => x.kind === "t" && x.id === a.getAttribute("href").slice(6)) + 1;
+  else if (a) k = L.findIndex(x => x.kind === "c") + 1;
+  else if (row) k = L.findIndex(x => x.kind === "t" && x.id === row.dataset.tid) + 1;
+  if (k > 0) { e.preventDefault(); gApi.onMove(); G.go(k); }
+}, true);
 
 /* ---------- alt sayfa ---------- */
 function sheet(html) { $("#sheet").innerHTML = html; $("#ov").classList.add("on"); document.body.style.overflow = "hidden"; }
@@ -1020,7 +1093,7 @@ function viewToday(app) {
   h += `<p class="rulef"><b>Günün kuralı:</b> ${r.t}. ${r.d}</p>`;
   app.innerHTML = h; fillCovers(); bindToday(); bindCutRows();
 }
-function taskRow(x) { return `<div class="task ${x.s}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns eq" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
+function taskRow(x) { return `<div class="task ${x.s}" data-tid="${x.t.id}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns eq" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
 function bindToday() {
   document.querySelectorAll("[data-w]").forEach(b => { const t = tree(b.dataset.w);
     bindHold(b, e => pressFx(b, "Sulandı", () => { const u = snapUndo(t); logWater(t, "water"); toast(`${t.name}: sulandı`, u); doneRoute(t.id, b); }, e),
@@ -1549,7 +1622,6 @@ function viewSettings(app) {
   const s = st.settings, c = s.climate, z = zone(c?.absMin);
   const nT = st.trees.length, nC = (st.cuttings || []).length;
   app.innerHTML = `<div class="top"><div><h1>Ayarlar</h1></div></div>
-  <a class="card gentry" href="#bahce"><span class="grow"><b>3D Bahçe</b><small>Deneme sürümü · ağaçlarını kaidelerin üstünde gör</small></span>${ic("tree")}</a>
   ${acc("loc", "Konum ve iklim", s.city ? esc(s.city) + (z ? " · bölge " + z : "") : "Konum seçilmedi", `
     ${c ? `<dl class="kv"><dt>Tipik en soğuk gece</dt><dd>${dec(c.absMin)}°C</dd><dt>Yaklaşık USDA bölgesi</dt><dd>${z || "—"}</dd><dt>Tomurcuk şişmesi</dt><dd>${MONL[(c.bud || fallbackBud()) - 1]}</dd></dl><p class="tiny muted">Son 3 yılın günlük verisinden (Open-Meteo). Tek tek yıllar değişir; bu bir tahmindir.</p>` : ""}
     <div class="btns eq"><button class="btn" id="sloc">${ic("pin")}Konumu değiştir</button><button class="btn ghost" id="sref">Verileri yenile</button></div>

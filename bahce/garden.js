@@ -658,12 +658,15 @@ export function mount(host, api) {
   const fr = { top: .15, bot: .7, off: .11, back: 0, toOff: .11, toBack: 0 };
   const frCache = {}; // durak -> o durağın kartlarına göre kadraj (bir kez görülünce)
   const fit = (top, bot) => { const free = Math.max(.15, bot - top), mid = (top + bot) / 2; return { off: clamp(.5 - mid, -.1, .3), back: clamp((.5 / free - 1) * 1.9, 0, 1.6) }; };
-  function frameFor(top, bot) { fr.top = top; const f = fit(top, bot); fr.toOff = f.off; fr.toBack = f.back;
+  function frameFor(top, bot, noCache) { const f = fit(top, bot); fr.toOff = f.off; fr.toBack = f.back; if (noCache) { kick(); return; } fr.top = top;
     const key = bench && btTo ? "b" : Math.round(target); if (!dragging && Math.abs(pos - target) < .03 && bt === btTo) frCache[key] = f; kick(); }
   // yola çıkarken: hedefin kadrajı biliniyorsa o, bilinmiyorsa kısa kart kadrajı (yakın). Kartlar gelince gerekirse uzaklaşır.
   function aimFrame(key) { const f = frCache[key] || { off: fit(fr.top, .69).off, back: 0 }; fr.toOff = f.off; fr.toBack = f.back; kick(); }
   function applyOffset() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; cam.setViewOffset(w, h, 0, h * fr.off, w, h); cam.updateProjectionMatrix(); }
-  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
+  let bd = false;
+  function drawBackdrop() { fr.off = fr.toOff; fr.back = fr.toBack; applyOffset(); captureBackground(); showMat.uniforms.m.value = 1; renderer.setRenderTarget(null); pass(showMat, null); }
+  function dropInspect() { if (!insp) return; const I = insp; setLayer(I.obj, 0); I.home.parent.add(I.obj); I.obj.position.copy(I.home.pos); I.obj.quaternion.copy(I.home.quat); I.obj.scale.copy(I.home.scale); insp = null; api.onInspect?.(false); }
+  function resize() { if (bd) { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; applyOffset(); drawBackdrop(); return; } const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
     applyOffset(); if (insp) { const o = insp.obj; setLayer(o, L1); captureBackground(); } dirty = true; kick(); }
   addEventListener("resize", resize);
 
@@ -682,10 +685,14 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; aimFrame(bench && i >= stops.length ? "b" : clamp(i, 0, stops.length - 1)); if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
+    setFrame(top, bot, noCache) { frameFor(top, bot, noCache); },
+    // Takvim, Türler, Ayarlar açıkken: bahçenin o anki karesi bulanık çizilir ve sahne durur (pil harcamaz)
+    backdrop(on) {
+      if (on) { dropInspect(); bd = true; running = true; drawBackdrop(); running = false; return; }
+      if (!bd) return; bd = false; running = true; dirty = true; resize(); kick(); }, sync, go(i) { if (insp) return; aimFrame(bench && i >= stops.length ? "b" : clamp(i, 0, stops.length - 1)); if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
       if (bt > 0 || btTo) { pendGo = clamp(i, 0, stops.length - 1); btTo = 0; btw = null; kick(); return; } lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
     setFront, hasBench: () => !!bench, pickAt: (x, y) => pick({ clientX: x, clientY: y }), probe(s, l, y = .6) { placeCam(); const v = at(s).addScaledVector(nrm(s), l); v.y = y; v.project(cam); const r = el.getBoundingClientRect(); return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height)]; }, inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
-    pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
+    pause() { running = false; }, resume() { if (running || bd) return; running = true; dirty = true; resize(); kick(); },
     render() { if (insp) return drawInspect(); placeCam(); renderer.render(scene, cam); },
     screenOf(k) { const st = k === stops.length ? bench : stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
