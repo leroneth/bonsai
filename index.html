@@ -415,11 +415,9 @@ body.ginspect .ghint{opacity:1;transform:translate(-50%,0)}
 body.g3d .gdots.live button{transition:none}
 .gcards{max-height:44vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;transition:opacity .22s,transform .22s}
 .gcards::-webkit-scrollbar{display:none}.gcards>*{margin-bottom:10px}.gcards>*:last-child{margin-bottom:0}
-.gcards.moving{opacity:0;transform:translateY(18px);pointer-events:none}
-.gcards.enter{transition:none}
-.gcards.enter>*{animation:gIn .7s cubic-bezier(.22,.8,.24,1) both;animation-delay:calc(var(--i,0) * 70ms)}
-@keyframes gIn{from{opacity:0;transform:translateY(34px)}}
-@media (prefers-reduced-motion:reduce){.gcards.enter>*{animation:none}}
+.gbottom.gaway{transform:translate3d(0,calc(100% + 90px),0);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.5,0,.8,.4),opacity .3s .1s}
+.gbottom{transition:transform .65s cubic-bezier(.2,.8,.2,1),opacity .35s}
+@media (prefers-reduced-motion:reduce){.gbottom,.gbottom.gaway{transition:opacity .2s}.gbottom.gaway{transform:none}}
 /* giriş kartı yukarı kaydırılınca tüm ekran: kartlar yukarı uzar, arkadaki bahçe sisli bir örtüyle kapanır */
 .gcards{transition:opacity .22s,transform .22s,max-height .45s cubic-bezier(.2,.8,.2,1)}
 .gbottom.gexp .gcards{max-height:calc(100dvh - var(--gtb,120px) - env(safe-area-inset-bottom) - 66px - 14px)}
@@ -925,7 +923,7 @@ const gApi = {
   weather: () => { const r = st.weather?.cur || null; if (!WT.on || !WPRE[WT.w]) return r; const p = WPRE[WT.w]; return { ...(r || {}), weather_code: p[1], cloud_cover: p[2] }; },
   sun: () => WT.on && TPRE[WT.t] ? { el: TPRE[WT.t][1], az: TPRE[WT.t][2] } : null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
-  onMove: () => { gExpand(false); dotsShow(); $("#gcards")?.classList.add("moving"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $("#gcards")?.classList.remove("moving"), 4000); },
+  onMove: () => { gExpand(false); $(".gbottom")?.classList.add("gaway"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $(".gbottom")?.classList.remove("gaway"), 4000); },
   onInspect: on => { document.body.classList.toggle("ginspect", on); },
   onFront: (id, f) => { const t = st.trees.find(x => x.id === id); if (!t) return; t.gFront = Math.round(f * 1000) / 1000; save(); toast(`${t.name}: ön yüz kaydedildi`); },
   onStop: n => { gStop = n; try { sessionStorage.setItem("gStop", n); } catch (e) {} gCards(true); dotsHide(1500); },
@@ -974,13 +972,15 @@ function viewGarden(app) {
   const s = st.settings, td = new Date(), keepS = routeSame ? $("#gcards")?.scrollTop || 0 : 0; // sulayınca liste başa zıplamasın
   app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""}</div></div><a class="iconbtn" href="#agaclar" aria-label="Ağaçlar ve çelikler">${ic("pot")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
-    <div class="gveil${gExp ? " on" : ""}" id="gveil"></div><div class="gbottom${gExp ? " gexp" : ""}"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>
+    <div class="gveil${gExp ? " on" : ""}" id="gveil"></div><div class="gbottom${gExp ? " gexp" : ""}"><div class="gcards" id="gcards"></div></div>
     <div class="ghint"><button type="button" class="gfront">Önü bu olsun</button><span>Döndürmek için sürükle · bitirmek için boşluğa dokun</span></div>`;
   if (!routeSame) gExp = false; $("#gveil").onclick = () => gExpand(false);
   gCards(); if (keepS) $("#gcards").scrollTop = keepS; $(".gbottom").classList.toggle("gexp", gExp); if (!routeSame) { dotsShow(); dotsHide(2200); } gTestBar();
   $(".gfront").onclick = e => { e.stopPropagation(); G?.setFront(); };
   if (G) G.sync();
 }
+// kart alanının durduğu yer (aşağı kaydırılmışken de yerleşik konumu)
+const gbTop = gb => gb.getBoundingClientRect().top - (new DOMMatrixReadOnly(getComputedStyle(gb).transform).m42 || 0);
 function cardsHtml(L, k) {
   if (k === 0) return gEntrance(L);
   const it = L[k - 1]; if (!it) return "";
@@ -995,7 +995,7 @@ function gFrameOf(k) {
   let m = $("#gmeasure"); if (!m) { m = document.createElement("div"); m.id = "gmeasure"; m.className = "gcards gall"; m.setAttribute("aria-hidden", "true");
     m.style.cssText = "position:absolute;left:12px;right:12px;top:0;visibility:hidden;pointer-events:none;transition:none"; gb.appendChild(m); }
   m.classList.toggle("gall", k === 0); m.innerHTML = cardsHtml(gardenStops(), k);
-  const H = innerHeight, r = gb.getBoundingClientRect(), predTop = r.top + cur.offsetHeight - m.offsetHeight; m.innerHTML = "";
+  const H = innerHeight, predTop = gbTop(gb) + cur.offsetHeight - m.offsetHeight; m.innerHTML = "";
   return [gt.getBoundingClientRect().bottom / H, predTop / H];
 }
 function gCards(enter) { try { gCards0(enter); } catch (err) { console.error(err); const el = $("#gcards"); if (el) { el.classList.remove("moving"); el.innerHTML = `<div class="card small">Kart çizilemedi: ${esc(String(err && err.message || err))}</div>`; } } }
@@ -1004,20 +1004,20 @@ function gCards0(enter) {
   // çelik sehpası noktalarda yok: yalnızca girişten ona dokunarak gidilir (sıradaki son durak numarası onun)
   const L = gardenStops(), n = L.filter(x => x.kind !== "c").length + 1; gStop = clampI(gStop, 0, L.length);
   const dots = $("#gdots");
-  if (dots.children.length !== n) {
+  if (dots && dots.children.length !== n) {
     dots.innerHTML = Array.from({ length: n }, (_, i) => `<button data-gs="${i}" aria-label="${i === 0 ? "Giriş" : L[i - 1].kind === "c" ? "Çelikler" : esc(L[i - 1].t.name)}"></button>`).join("");
     dots.querySelectorAll("[data-gs]").forEach(b => b.onclick = () => { if (G) { gApi.onMove(); G.go(+b.dataset.gs); } else { gStop = +b.dataset.gs; gCards(); } });
     gApi.onPos(gStop);
   }
   const h = cardsHtml(L, gStop);
-  el.innerHTML = h; el.classList.remove("moving"); el.scrollTop = 0; bindExpand(el);
+  el.innerHTML = h; el.scrollTop = 0; bindExpand(el); clearTimeout(gMoveT);
+  const gbx = $(".gbottom"); if (gbx?.classList.contains("gaway")) requestAnimationFrame(() => requestAnimationFrame(() => gbx.classList.remove("gaway"))); // içerik altta değişir, sonra yukarı kayar
   // kartlar alttan, sırayla ve yavaşça gelir (sulayınca yeniden çizilirken değil, bir durağa varınca)
-  if (enter && !reduced) { [...el.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 5))); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._et); el._et = setTimeout(() => el.classList.remove("enter"), 1200); }
   el.classList.toggle("gall", gStop === 0); fillCovers();
   bindToday(); bindCutRows();
   // ağaç, başlık ile kartlar arasındaki boşluğa yerleşsin
   requestAnimationFrame(() => { const H = innerHeight, gb = $(".gbottom"), gt = $(".gtop"); if (!G || !gb || !gt || gExp) return;
-    G.setFrame(gt.getBoundingClientRect().bottom / H, gb.getBoundingClientRect().top / H); });
+    G.setFrame(gt.getBoundingClientRect().bottom / H, gbTop(gb) / H); });
 }
 const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
 /* Hava denemesi: bahçede her hava, saat ve mevsimi elle seçip görmek için. Ayrı anahtarda durur; ağaç verilerine ve yedeğe karışmaz. */
