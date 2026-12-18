@@ -258,12 +258,12 @@ export function mount(host, api) {
     // açılış: girişin 2,5 m gerisinden yolun iki yanını ve ilk kaideleri gören geniş bakış
     stops.push({ kind: "in", s: -2.5, lat: 0, y: 1.75, look: at(SP0 + 3.5).setY(.7) });
     // önce bütün kamera noktaları: arka plan ağaçları hiçbir kameranın dibine düşmesin
-    const camAt = i => { const s = SP0 + i * SPD, side = i % 2 ? -1 : 1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
+    const camAt = i => { const s = SP0 + i * SPD, side = i % 2 ? 1 : -1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
     const cams = list.map((_, i) => camAt(i)).concat([at(0)]);
     const clear = q => cams.every(c => Math.hypot(c.x - q.x, c.z - q.z) > 2.2);
     list.forEach((it, i) => {
-      // kaideler yolun bir sağında bir solunda
-      const s = SP0 + i * SPD, side = i % 2 ? -1 : 1, p = at(s), n = nrm(s), tg = tan(s);
+      // kaideler yolun bir solunda bir sağında (ilk ağaç solda)
+      const s = SP0 + i * SPD, side = i % 2 ? 1 : -1, p = at(s), n = nrm(s), tg = tan(s);
       const ped = p.clone().addScaledVector(n, side * PLAT);
       const top = it.kind === "c" ? .62 : .76;
       // kaide: kaba yontulmuş taş blok, üstünde ince taş tabla
@@ -504,7 +504,7 @@ export function mount(host, api) {
       if (rot) { const mx = e.clientX - lastX; insp.ry += mx * .012; insp.vy = mx * .012 / Math.max(.008, (now - lastXt) / 1000); insp.rx = clamp(insp.rx + (e.movementY || 0) * .004, -.35, .35); kick(); }
       lastX = e.clientX; lastXt = now; return; }
     if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { tw = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
-    if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 + (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sağa sürükle = ilerle
+    if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 - (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sola sürükle = ilerle
     const v = (e.clientX - lastX) / Math.max(1, now - lastXt); vx = vx * .5 + v * .5; lastX = e.clientX; lastXt = now; kick(); });
   const up = e => { if (e.pointerId !== pid) return; pid = null;
     if (insp) { if (!decided) { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); ray.layers.set(L1);
@@ -513,7 +513,7 @@ export function mount(host, api) {
       if (!decided && performance.now() - t0 < 450) { const k = pick(e); if (k != null) { if (k === Math.round(pos) && pos === target && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { api.onMove?.(); lastStop = -1; spring = false; tw = null; target = k; kick(); } } }
       return; }
     dragging = false; const w = el.clientWidth || 400, base = Math.round(sp0), d = dragTo - base;
-    vel = clamp(vx * 1000 / (w * .7), -8, 8); // parmağın hızı, durak/sn
+    vel = clamp(-vx * 1000 / (w * .7), -8, 8); // parmağın hızı, durak/sn (sola = ileri)
     const proj = pos + vel * .32, dir = Math.sign(Math.abs(d) > .12 ? d : vel);
     let k = Math.abs(d) > .12 || Math.abs(vel) > .9 ? dir * Math.max(1, Math.round(Math.abs(proj - base))) : 0;
     target = clamp(base + k, 0, stops.length - 1); spring = true; tw = null; kick(); };

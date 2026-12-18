@@ -920,7 +920,7 @@ function gCards0() {
   let h = "";
   if (gStop === 0) {
     const al = [...alerts(), ...cutAlerts()], { head, sub } = sumParts(al), c = st.weather?.cur || {};
-    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sağa kaydır ya da bir ağaca dokun.</p></div>`
+    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır ya da bir ağaca dokun.</p></div>`
       + al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p></div></div>`).join("")
       ;
   } else {
