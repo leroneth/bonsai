@@ -393,12 +393,19 @@ input[type=text],input[type=date],input[type=month],input[type=search],select,te
 #garden3d{position:fixed;inset:0;z-index:-1;background:linear-gradient(#a9bfd6,#e9e2d4)}
 body.g3d{overflow:hidden}body.g3d .niwa{display:none}
 body.g3d #app{pointer-events:none}
-body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload{pointer-events:none}
+/* gövde (body) kutusu dokunuşları yutmasın: 3D tuval arkada (z-index -1) olduğu için yoksa ekranın üst kısmındaki dokunuşlar ona ulaşmaz */
+body.g3d{pointer-events:none}body.g3d>*{pointer-events:auto}body.g3d>.niwa{pointer-events:none}
+body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload,body.g3d #app>.ghint,body.ginspect #app>.gbottom{pointer-events:none}
 .gtop{position:relative;z-index:2}
 .gtop h1,.gtop .sub{text-shadow:0 0 12px color-mix(in srgb,var(--bg) 85%,transparent),0 0 2px color-mix(in srgb,var(--bg) 70%,transparent)}
 .gtop .sub{color:var(--ink)}.gbeta{border:0;color:inherit;font-family:inherit;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
 .gload{position:fixed;left:0;right:0;top:44%;text-align:center;font-family:Mincho,Georgia,serif;font-size:17px;color:var(--ink);text-shadow:0 0 10px var(--bg)}
-.gbottom{z-index:3;transform:translateZ(0);position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
+.gbottom{z-index:3;transform:translate3d(0,0,0);transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .4s;position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
+/* inceleme: kartlar aşağı kayıp kaybolur, ağaç kameranın önünde döner */
+body.ginspect .gbottom{transform:translate3d(0,calc(100% + 90px),0);opacity:0;pointer-events:none}
+.ghint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);transform:translate(-50%,16px);z-index:3;opacity:0;pointer-events:none;transition:opacity .4s .15s,transform .5s .15s;
+  font-size:13px;font-weight:500;padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--solid) 86%,transparent);color:var(--ink);white-space:nowrap;box-shadow:0 0 0 1px var(--edge)}
+body.ginspect .ghint{opacity:1;transform:translate(-50%,0)}
 .gdots{display:flex;justify-content:center;gap:8px;margin:0 0 10px}
 .gdots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:var(--bg);box-shadow:0 0 0 1px var(--edge);opacity:.55;transition:width .35s ease,opacity .35s ease}
 body.g3d .gdots.live button{transition:none}
@@ -873,18 +880,20 @@ const gApi = {
   season: () => seasonKey(), stops: gardenStops, weather: () => st.weather?.cur || null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
   onMove: () => { $("#gcards")?.classList.add("moving"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $("#gcards")?.classList.remove("moving"), 4000); },
+  onInspect: on => { document.body.classList.toggle("ginspect", on); },
   onStop: n => { gStop = n; try { sessionStorage.setItem("gStop", n); } catch (e) {} gCards(); },
   // noktalar kameranın konumunu izler: aktif nokta kayarken genişliği iki nokta arasında yumuşakça geçer
   onPos: p => { const b = document.querySelectorAll("#gdots button"); b.forEach((x, i) => { const k = Math.max(0, 1 - Math.abs(p - i)); x.style.width = (8 + 16 * k).toFixed(1) + "px"; x.style.opacity = (.55 + .45 * k).toFixed(2); }); },
 };
-function leaveGarden() { document.body.classList.remove("g3d"); G?.pause(); const h = $("#garden3d"); if (h) h.hidden = true; }
+function leaveGarden() { document.body.classList.remove("g3d", "ginspect"); G?.inspect(false); G?.pause(); const h = $("#garden3d"); if (h) h.hidden = true; }
 function viewGarden(app) {
   document.body.classList.add("g3d");
   let host = $("#garden3d"); if (!host) { host = document.createElement("div"); host.id = "garden3d"; document.body.prepend(host); } host.hidden = false;
   const s = st.settings, td = new Date();
   app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""} · <button class="gbeta" id="gbeta" aria-label="Deneme: dokununca hız göstergesi">deneme</button></div></div><a class="iconbtn" href="#bugun" aria-label="Bugün sayfasına dön">${ic("x")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
-    <div class="gbottom"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>`;
+    <div class="gbottom"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>
+    <div class="ghint">Döndürmek için sürükle · bitirmek için boşluğa dokun</div>`;
   gCards();
   $("#gbeta").onclick = () => { if (window.__gfps) { clearInterval(window.__gfps); window.__gfps = 0; $("#gfps")?.remove(); return; }
     const d = document.createElement("div"); d.id = "gfps"; d.className = "gfps"; document.body.appendChild(d); let n = 0, t0 = performance.now();
@@ -911,7 +920,7 @@ function gCards0() {
   let h = "";
   if (gStop === 0) {
     const al = [...alerts(), ...cutAlerts()], { head, sub } = sumParts(al), c = st.weather?.cur || {};
-    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sağa kaydır.</p></div>`
+    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sağa kaydır ya da bir ağaca dokun.</p></div>`
       + al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p></div></div>`).join("")
       ;
   } else {

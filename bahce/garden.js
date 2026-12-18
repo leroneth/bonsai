@@ -276,7 +276,7 @@ export function mount(host, api) {
       } else {
         const blk = new THREE.Mesh(displace(new THREE.BoxGeometry(.46, top - .06, .46, 6, 8, 6), .035, 3.2, i * 7), M.stone); blk.position.y = (top - .06) / 2; blk.castShadow = blk.receiveShadow = true; g.add(blk);
         const slab = new THREE.Mesh(displace(new THREE.BoxGeometry(.6, .06, .5, 6, 2, 6), .012, 5, i * 3), M.stoneDark); slab.position.y = top - .03; slab.castShadow = slab.receiveShadow = true; g.add(slab);
-        const bz = makeBonsai(it.t, it.sp, season, it.phase, M); bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
+        var bz = makeBonsai(it.t, it.sp, season, it.phase, M); bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
       }
       // kaidenin çevresinde tırmık halkaları ve yosun
       const rg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), M.rings); rg.rotation.x = -Math.PI / 2; rg.position.y = .003; g.add(rg);
@@ -295,7 +295,7 @@ export function mount(host, api) {
       { const q = ped.clone().addScaledVector(n, side * .7).addScaledVector(tg, (R() < .5 ? -1 : 1) * .85);
         const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); }
       const look = ped.clone(); look.y = top + .24;
-      stops.push({ kind: it.kind, id: it.id, s, lat: -side * CLAT, y: 1.45, look, ped });
+      stops.push({ kind: it.kind, id: it.id, s, lat: -side * CLAT, y: 1.45, look, ped, g, bz: it.kind === "c" ? null : bz });
       pedestals.push(g);
     });
   }
@@ -401,22 +401,83 @@ export function mount(host, api) {
   }
   function settle() { const n = Math.round(clamp(target, 0, stops.length - 1)); api.onStop?.(n); }
   let lastStop = -1;
+  /* ---------- İnceleme: ağaca dokununca kaideden kalkıp kameranın önünde süzülür, döndürülür; arka plan bulanır ----------
+     Arka plan bir kez yakalanır ve bulanıklaştırılır (kamera sabit durduğu için), sonra her karede yalnızca ağaç çizilir. */
+  const L1 = 1, keyL = new THREE.DirectionalLight(0xfff6ea, 1.2); keyL.layers.set(L1); scene.add(keyL, keyL.target);
+  sunL.layers.enable(L1); hemi.layers.enable(L1);
+  const rtOpt = { type: THREE.HalfFloatType, depthBuffer: true };
+  let rtSharp = null, rtA = null, rtB = null;
+  const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), qScene = new THREE.Scene(), qGeo = new THREE.PlaneGeometry(2, 2);
+  const blurMat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: "uniform sampler2D t; uniform vec2 dir; varying vec2 vU; void main(){ vec4 c = texture2D(t, vU) * .227; c += (texture2D(t, vU + dir * 1.38) + texture2D(t, vU - dir * 1.38)) * .316; c += (texture2D(t, vU + dir * 3.23) + texture2D(t, vU - dir * 3.23)) * .07; gl_FragColor = c; }" });
+  const showMat = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, m: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: "uniform sampler2D a; uniform sampler2D b; uniform float m; varying vec2 vU; void main(){ vec4 c = mix(texture2D(a, vU), texture2D(b, vU) * vec4(.92,.93,.95,1.), m); gl_FragColor = c;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
+  const quad = new THREE.Mesh(qGeo, blurMat); quad.frustumCulled = false; qScene.add(quad);
+  function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); }
+  function captureBackground() {
+    const w = renderer.domElement.width, h = renderer.domElement.height;
+    if (!rtSharp || rtSharp.width !== w || rtSharp.height !== h) { [rtSharp, rtA, rtB].forEach(r => r && r.dispose());
+      rtSharp = new THREE.WebGLRenderTarget(w, h, rtOpt); rtA = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); rtB = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); }
+    placeCam(); cam.layers.set(0); renderer.setRenderTarget(rtSharp); renderer.render(scene, cam);
+    blurMat.uniforms.t.value = rtSharp.texture; blurMat.uniforms.dir.value.set(0, 0); pass(blurMat, rtA);
+    for (const r of [1, 2, 3.5]) { blurMat.uniforms.t.value = rtA.texture; blurMat.uniforms.dir.value.set(r / rtA.width, 0); pass(blurMat, rtB);
+      blurMat.uniforms.t.value = rtB.texture; blurMat.uniforms.dir.value.set(0, r / rtA.height); pass(blurMat, rtA); }
+    renderer.setRenderTarget(null); showMat.uniforms.a.value = rtSharp.texture; showMat.uniforms.b.value = rtA.texture;
+  }
+  let insp = null; // { st, obj, home:{parent,pos,quat}, from:Matrix, t, dir, ry, rx, vy }
+  const setLayer = (o, l) => o.traverse(x => x.layers.set(l));
+  function enterInspect(st) {
+    const obj = st.bz; if (!obj || insp) return;
+    insp = { st, obj, home: { parent: obj.parent, pos: obj.position.clone(), quat: obj.quaternion.clone(), scale: obj.scale.clone() }, t: 0, dir: 1, ry: 0, rx: 0, vy: 0 };
+    obj.updateMatrixWorld(); insp.wPos = new THREE.Vector3(); insp.wQuat = new THREE.Quaternion(); obj.matrixWorld.decompose(insp.wPos, insp.wQuat, new THREE.Vector3());
+    scene.attach(obj); setLayer(obj, L1); captureBackground(); setLayer(obj, L1);
+    // kameranın önündeki süzülme noktası: ekranın biraz üstü, 1,45 m ileride
+    const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(0, .12), cam);
+    insp.tPos = rc.ray.origin.clone().addScaledVector(rc.ray.direction, 1.45).add(new THREE.Vector3(0, -.27, 0));
+    const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, "YXZ").y; insp.baseYaw = yaw + Math.PI;
+    keyL.position.copy(cam.position).add(new THREE.Vector3(-1, 1.6, 0).applyQuaternion(cam.quaternion)); keyL.target.position.copy(insp.tPos); keyL.target.updateMatrixWorld();
+    api.onInspect?.(true); kick();
+  }
+  function leaveInspect() { if (!insp || insp.dir < 0) return; insp.dir = -1; api.onInspect?.(false); kick(); }
+  const qTmp = new THREE.Quaternion(), eTmp = new THREE.Euler(0, 0, 0, "YXZ");
+  function stepInspect(dt) {
+    const I = insp; I.t = clamp(I.t + I.dir * dt / (reduce ? .05 : .65), 0, 1);
+    if (Math.abs(I.vy) > .001 && !rot) { I.ry += I.vy * dt; I.vy *= Math.exp(-dt * 3.2); }
+    const e = I.t * I.t * (3 - 2 * I.t);
+    I.obj.position.copy(I.wPos).lerp(I.tPos, e); I.obj.position.y += Math.sin(Math.PI * e) * .06;
+    eTmp.set(I.rx * e, I.baseYaw + I.ry, 0); qTmp.setFromEuler(eTmp); I.obj.quaternion.copy(I.wQuat).slerp(qTmp, e);
+    showMat.uniforms.m.value = e;
+    if (I.dir < 0 && I.t === 0) { // yerine oturdu
+      setLayer(I.obj, 0); I.home.parent.add(I.obj); I.obj.position.copy(I.home.pos); I.obj.quaternion.copy(I.home.quat); I.obj.scale.copy(I.home.scale); insp = null; }
+  }
+  function drawInspect() {
+    renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clear(); pass(showMat, null);
+    renderer.clearDepth(); cam.layers.set(L1); renderer.render(scene, cam); cam.layers.set(0); renderer.autoClear = true;
+  }
+
   // döngü yalnızca bir şey değişirken döner; durunca telefon boşta kalır, dokunuşlar gecikmez
-  let looping = false, tw = null;
+  let looping = false, tw = null, spring = false;
   function kick() { if (!looping && running) { looping = true; lastT = performance.now(); requestAnimationFrame(frame); } }
   function frame(t) {
     if (!running) { looping = false; return; }
-    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== pos || fr.off !== fr.toOff || fr.back !== fr.toBack;
+    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== pos || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t % 1 !== 0 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
     if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
-    if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { pos += (dragTo - pos) * (1 - Math.exp(-dt * 22)); dirty = true; } }
+    if (insp) { stepInspect(dt); if (insp) { drawInspect(); return; } dirty = true; }
+    if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { pos += (dragTo - pos) * (1 - Math.exp(-dt * 30)); dirty = true; } }
+    else if (pos !== target && spring) {
+      // bırakınca parmağın hızıyla devam eder, yavaşlayarak hedefe oturur (sönümlü yay): hızlı fırlatınca hızlı, yavaşta yavaş
+      const w = reduce ? 30 : 4.4, a = w * w * (target - pos) - 2 * w * vel; vel += a * dt; pos += vel * dt;
+      if (Math.abs(target - pos) < .002 && Math.abs(vel) < .03) { pos = target; vel = 0; spring = false; } dirty = true; }
     else if (pos !== target) {
-      // sabit süreli, yavaş başlayıp yavaş biten geçiş: ani sıçrama hissi olmasın
-      if (!tw || tw.to !== target) tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1700 + 500 * (Math.abs(target - pos) - 1), 1000, 2800) };
+      // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
+      if (!tw || tw.to !== target) tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1500 + 300 * (Math.abs(target - pos) - 1), 1000, 2600) };
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) tw = null; dirty = true; }
     if (!dragging && pos === target && lastStop !== pos) { lastStop = pos; settle(); }
-    if (fall) { const p = fall.geometry.attributes.position, snow = fall.userData.kind === "snow", sp = snow ? .6 : 7, st = snow ? 3 : 3;
+    if (fall) { const p = fall.geometry.attributes.position, snow = fall.userData.kind === "snow", sp = snow ? .6 : 7;
       for (let i = 0; i < p.count; i += snow ? 1 : 2) { let y = p.getY(i) - sp * dt; let x = p.getX(i) + (snow ? Math.sin(t / 900 + i) * .003 : 0);
         if (y < 0) y += 9; p.setXY(i, x, y); if (!snow) p.setXY(i + 1, x + .02, y - .28); }
       p.needsUpdate = true; fall.position.set(cam.position.x, 0, cam.position.z); dirty = true; }
@@ -425,19 +486,37 @@ export function mount(host, api) {
     if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; api.onPos?.(pos); }
   }
 
-  /* dokunma: yatay sürükleme bir durak kaydırır, bırakınca en yakına oturur */
-  let dragging = false, dragTo = 0, sx = 0, sy = 0, sp0 = 0, lastX = 0, lastXt = 0, vx = 0, decided = false;
-  const el = renderer.domElement;
+  /* dokunma: yatay sürükleme kaideler arasında gezdirir; kısa dokunuş ağaca (incelemeye ya da o kaideye gitmeye) */
+  let dragging = false, dragTo = 0, sx = 0, sy = 0, sp0 = 0, lastX = 0, lastXt = 0, vx = 0, decided = false, rot = false, t0 = 0;
+  const el = renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let pid = null;
-  el.addEventListener("pointerdown", e => { if (pid !== null) return; pid = e.pointerId; sx = lastX = e.clientX; sy = e.clientY; sp0 = pos; decided = false; dragging = false; lastXt = performance.now(); vx = 0; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+  function pick(e) {
+    const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam);
+    let best = null, bd = 1e9;
+    stops.forEach((st, k) => { if (!st.g) return; const hits = ray.intersectObject(st.g, true); if (hits.length && hits[0].distance < bd) { bd = hits[0].distance; best = k; } });
+    return best;
+  }
+  el.addEventListener("pointerdown", e => { if (pid !== null) return; pid = e.pointerId; sx = lastX = e.clientX; sy = e.clientY; sp0 = pos; decided = false; dragging = false; rot = false; t0 = performance.now(); lastXt = t0; vx = 0; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
   el.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { tw = null; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
+    const now = performance.now();
+    if (insp) { // incelemede sürükleme ağacı döndürür
+      if (!decided && Math.hypot(dx, dy) > 4) { decided = true; rot = true; }
+      if (rot) { const mx = e.clientX - lastX; insp.ry += mx * .012; insp.vy = mx * .012 / Math.max(.008, (now - lastXt) / 1000); insp.rx = clamp(insp.rx + (e.movementY || 0) * .004, -.35, .35); kick(); }
+      lastX = e.clientX; lastXt = now; return; }
+    if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { tw = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
     if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 + (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sağa sürükle = ilerle
-    const now = performance.now(); vx = (e.clientX - lastX) / Math.max(1, now - lastXt); lastX = e.clientX; lastXt = now; kick(); });
-  // bırakınca: biraz bile sürüklediysen (ya da hızlıca fırlattıysan) o yöndeki kaideye geç, çok azsa yerine dön
-  const up = e => { if (e.pointerId !== pid) return; pid = null; if (!dragging) return; dragging = false; const base = Math.round(sp0), d = dragTo - base, fl = vx;
-    let k = Math.abs(d) > .12 ? Math.sign(d) * Math.max(1, Math.round(Math.abs(d))) : Math.abs(fl) > .3 ? Math.sign(fl) : 0;
-    target = clamp(base + k, 0, stops.length - 1); kick(); };
+    const v = (e.clientX - lastX) / Math.max(1, now - lastXt); vx = vx * .5 + v * .5; lastX = e.clientX; lastXt = now; kick(); });
+  const up = e => { if (e.pointerId !== pid) return; pid = null;
+    if (insp) { if (!decided) { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); ray.layers.set(L1);
+        const hit = ray.intersectObject(insp.obj, true).length > 0; ray.layers.set(0); if (!hit) leaveInspect(); } rot = false; kick(); return; }
+    if (!dragging) { // kısa dokunuş: o ağaca git; zaten oradaysan incele
+      if (!decided && performance.now() - t0 < 450) { const k = pick(e); if (k != null) { if (k === Math.round(pos) && pos === target && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { api.onMove?.(); lastStop = -1; spring = false; tw = null; target = k; kick(); } } }
+      return; }
+    dragging = false; const w = el.clientWidth || 400, base = Math.round(sp0), d = dragTo - base;
+    vel = clamp(vx * 1000 / (w * .7), -8, 8); // parmağın hızı, durak/sn
+    const proj = pos + vel * .32, dir = Math.sign(Math.abs(d) > .12 ? d : vel);
+    let k = Math.abs(d) > .12 || Math.abs(vel) > .9 ? dir * Math.max(1, Math.round(Math.abs(proj - base))) : 0;
+    target = clamp(base + k, 0, stops.length - 1); spring = true; tw = null; kick(); };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 
   /* Serbest alan: başlığın altı ile kartların üstü arası. Görüntü merkezi bu alanın ortasına, ağaç da alana sığacak kadar uzağa. */
@@ -446,7 +525,7 @@ export function mount(host, api) {
     fr.toOff = clamp(.5 - mid, -.1, .3); fr.toBack = clamp((.5 / free - 1) * 1.9, 0, 1.6); kick(); }
   function applyOffset() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; cam.setViewOffset(w, h, 0, h * fr.off, w, h); cam.updateProjectionMatrix(); }
   function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
-    applyOffset(); dirty = true; kick(); }
+    applyOffset(); if (insp) { const o = insp.obj; setLayer(o, L1); captureBackground(); } dirty = true; kick(); }
   addEventListener("resize", resize);
 
   let sig = "";
@@ -462,10 +541,12 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { lastStop = -1; target = clamp(i, 0, stops.length - 1); kick(); }, get stop() { return Math.round(target); }, count: () => stops.length,
+    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; lastStop = -1; spring = false; tw = null; target = clamp(i, 0, stops.length - 1); kick(); },
+    inspect(on) { const st = stops[Math.round(pos)]; if (on && st && pos === target) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
     render() { placeCam(); renderer.render(scene, cam); },
-    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging, looping }),
+    screenOf(k) { const st = stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
     dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
   };
 }
