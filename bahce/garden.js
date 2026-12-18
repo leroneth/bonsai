@@ -479,8 +479,9 @@ export function mount(host, api) {
     // konum hıza doğrudan bağlı (yavaşlama zaman eğrisinde); yan kayma ve yükseklik yumuşak
     const s = lerp(A.s, B.s, f), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
-    // bakış yeni ağaca yolun %70'inde yerleşir: kamera varmadan ağaç ortadadır, son kısımda yalnızca yaklaşır
-    const g = clamp(f / .7, 0, 1), m = i === j ? 0 : Math.sin(Math.PI * g);
+    // bakış yeni ağaca yolun %90'ında yerleşir: dönüş bütün yola yayılır (oturma hissi yok),
+    // ama bırakınca yavaşça yaklaşan son kısımda ağaç zaten ortadadır
+    const g = clamp(f / .9, 0, 1), m = i === j ? 0 : Math.sin(Math.PI * g);
     vL.copy(A.look).lerp(B.look, sm(g));
     // yolun ortasında bakış biraz ileriye ve göz hizasına kayar: yere bakmaz, yolu görür
     if (m) { vL.addScaledVector(tan(s), 2.2 * m); vL.y += .35 * m; }
@@ -654,7 +655,8 @@ export function mount(host, api) {
     { const dist = target - pos; if (Math.sign(vel) === Math.sign(dist)) vel = Math.sign(vel) * Math.min(Math.abs(vel), SPRING_W * Math.abs(dist)); }
     spring = true; tw = null; kick(); };
   // yola çıkarken kartlar için yapılan geri çekilme bırakılır: sonraki kaideye yakından varılır, kartlar gelince gerekirse uzaklaşır
-  function moveStart() { aimFrame(-1); api.onMove?.(); }
+  // kadraj yalnızca hedef belli olunca (bırakınca ya da dokununca) değişir; sürüklemeye başlarken kamera ileri-geri oynamaz
+  function moveStart() { kick(); api.onMove?.(); }
   function stepBy(d) { const k = clamp(Math.round(target) + d, 0, stops.length - 1); if (k === Math.round(target) && Math.abs(pos - target) < .03) return;
     moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; aimFrame(k); }
   function backFromBench() { if (!btTo && !bt) return; moveStart(); btTo = 0; btw = null; aimFrame(0); }

@@ -1,11 +1,14 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen gelir, internet yokken de açılır.
-const C = "bonsai-v32";
+// Sürüm: her yayında artır (bonsai-v33…). Önbellek tek ve sabit adlı: eski sürümlerin kopyaları birikmez,
+// bağlantı takılınca bulunan kopya hep en son sürümdür (eskiden en eski kopya, 3D'siz uygulama, açılabiliyordu).
+const V = "bonsai-v33", C = "bonsai-cache";
 self.addEventListener("install", e => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; })
+    .catch(() => caches.open(C).then(c => c.match(e.request, { ignoreSearch: true }))));
 });
 // Bildirim: sunucu (bonsai-push) şifreli { title, body, tag, url } gönderir.
 self.addEventListener("push", e => {
