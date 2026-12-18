@@ -390,14 +390,15 @@ input[type=text],input[type=date],input[type=month],input[type=search],select,te
 .cmh{font-family:Mincho,Georgia,serif;font-weight:500;font-size:14px}
 .cmh.cur{background:var(--ink);color:var(--bg)}
 /* ---------- 3D bahçe ---------- */
-#garden3d{position:fixed;inset:0;z-index:0;background:linear-gradient(#a9bfd6,#e9e2d4)}
+#garden3d{position:fixed;inset:0;z-index:-1;background:linear-gradient(#a9bfd6,#e9e2d4)}
 body.g3d{overflow:hidden}body.g3d .niwa{display:none}
-body.g3d #app{position:relative;z-index:1;pointer-events:none}
+body.g3d #app{pointer-events:none}
 body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload{pointer-events:none}
+.gtop{position:relative;z-index:2}
 .gtop h1,.gtop .sub{text-shadow:0 0 12px color-mix(in srgb,var(--bg) 85%,transparent),0 0 2px color-mix(in srgb,var(--bg) 70%,transparent)}
 .gtop .sub{color:var(--ink)}.gbeta{border:0;color:inherit;font-family:inherit;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
 .gload{position:fixed;left:0;right:0;top:44%;text-align:center;font-family:Mincho,Georgia,serif;font-size:17px;color:var(--ink);text-shadow:0 0 10px var(--bg)}
-.gbottom{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
+.gbottom{z-index:3;transform:translateZ(0);position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
 .gdots{display:flex;justify-content:center;gap:8px;margin:0 0 10px}
 .gdots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:color-mix(in srgb,var(--bg) 65%,transparent);box-shadow:0 0 0 1px var(--edge);transition:width .25s,background .25s}
 .gdots button.on{width:22px;background:var(--bg)}
