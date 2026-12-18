@@ -665,6 +665,15 @@ export function mount(host, api) {
   function applyOffset() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; cam.setViewOffset(w, h, 0, h * fr.off, w, h); cam.updateProjectionMatrix(); }
   let bd = false;
   function drawBackdrop() { fr.off = fr.toOff; fr.back = fr.toBack; applyOffset(); captureBackground(); showMat.uniforms.m.value = 1; renderer.setRenderTarget(null); pass(showMat, null); }
+  // başka sayfa açılırken süren hareket beklemez: kamera hemen hedefine konur, dönünce hareket bitmiş olur
+  function finishMotion() {
+    dragging = false; spring = false; tw = null; jump = null; vel = 0;
+    if (btTo === 0 && pendGo != null) { target = pendGo; pendGo = null; }
+    bt = btTo; btw = null; pos = target = clamp(Math.round(target), 0, stops.length - 1); fr.off = fr.toOff; fr.back = fr.toBack;
+    api.onPos?.(pos);
+    if (btDone !== btTo) { btDone = btTo; if (btTo) { api.onStop?.(stops.length); return; } }
+    if (btTo === 0 && lastStop !== target) { lastStop = target; settle(); }
+  }
   function dropInspect() { if (!insp) return; const I = insp; setLayer(I.obj, 0); I.home.parent.add(I.obj); I.obj.position.copy(I.home.pos); I.obj.quaternion.copy(I.home.quat); I.obj.scale.copy(I.home.scale); insp = null; api.onInspect?.(false); }
   function resize() { if (bd) { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; applyOffset(); drawBackdrop(); return; } const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
     applyOffset(); if (insp) { const o = insp.obj; setLayer(o, L1); captureBackground(); } dirty = true; kick(); }
@@ -688,7 +697,7 @@ export function mount(host, api) {
     setFrame(top, bot, noCache) { frameFor(top, bot, noCache); },
     // Takvim, Türler, Ayarlar açıkken: bahçenin o anki karesi bulanık çizilir ve sahne durur (pil harcamaz)
     backdrop(on) {
-      if (on) { dropInspect(); bd = true; running = true; drawBackdrop(); running = false; return; }
+      if (on) { dropInspect(); finishMotion(); bd = true; running = true; drawBackdrop(); running = false; return; }
       if (!bd) return; bd = false; running = true; dirty = true; resize(); kick(); }, sync, go(i) { if (insp) return; aimFrame(bench && i >= stops.length ? "b" : clamp(i, 0, stops.length - 1)); if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
       if (bt > 0 || btTo) { pendGo = clamp(i, 0, stops.length - 1); btTo = 0; btw = null; kick(); return; } lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
     setFront, hasBench: () => !!bench, pickAt: (x, y) => pick({ clientX: x, clientY: y }), probe(s, l, y = .6) { placeCam(); const v = at(s).addScaledVector(nrm(s), l); v.y = y; v.project(cam); const r = el.getBoundingClientRect(); return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height)]; }, inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
