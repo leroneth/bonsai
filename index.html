@@ -978,11 +978,12 @@ function detailPanel(fresh) {
 const backH = () => prevBase === "agaclar" ? "#agaclar" : "#bahce";
 function viewGarden(app) {
   const s = st.settings, td = new Date(), keepS = routeSame ? $("#gcards")?.scrollTop || 0 : 0; // sulayınca liste başa zıplamasın
+  if (!routeSame) gExp = false; // başka sayfadan dönünce kart kapalı ve örtüsüz başlar
   app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""}</div></div><a class="iconbtn" href="#agaclar" aria-label="Ağaçlar ve çelikler">${ic("pot")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
     <div class="gveil${gExp ? " on" : ""}" id="gveil"></div><div class="gbottom${gExp ? " gexp" : ""}"><div class="gcards" id="gcards"></div></div>
     <div class="ghint"><button type="button" class="gfront">Önü bu olsun</button><span>Döndürmek için sürükle · bitirmek için boşluğa dokun</span></div>`;
-  if (!routeSame) gExp = false; $("#gveil").onclick = () => gExpand(false);
+  $("#gveil").onclick = () => gExpand(false);
   gCards(); if (keepS) $("#gcards").scrollTop = keepS; $(".gbottom").classList.toggle("gexp", gExp); if (!routeSame) { dotsShow(); dotsHide(2200); } gTestBar();
   $(".gfront").onclick = e => { e.stopPropagation(); G?.setFront(); };
   if (G) G.sync();
@@ -1047,7 +1048,7 @@ function dotsShow() { clearTimeout(gDotT); $("#gdots")?.classList.add("show"); }
 function dotsHide(ms) { clearTimeout(gDotT); gDotT = setTimeout(() => $("#gdots")?.classList.remove("show"), ms); }
 /* Giriş kartı yukarı kaydırılınca bütün ekranı kaplar; en üstteyken aşağı çekince eski haline döner */
 let gExp = false;
-function gExpand(on) { if (gExp === on && $(".gbottom")?.classList.contains("gexp") === on) return; gExp = on;
+function gExpand(on) { if (gExp === on && $(".gbottom")?.classList.contains("gexp") === on && $("#gveil")?.classList.contains("on") === on) return; gExp = on;
   const gb = $(".gbottom"), top = Math.max($(".gtop")?.getBoundingClientRect().bottom || 0, $(".gtest")?.getBoundingClientRect().bottom || 0); if (gb && on) gb.style.setProperty("--gtb", Math.round(top + 10) + "px");
   $(".gbottom")?.classList.toggle("gexp", on); $("#gveil")?.classList.toggle("on", on); if (on) dotsHide(0); }
 function bindExpand(el) { if (!el || el.dataset.ex) return; el.dataset.ex = 1; let y0 = null, top0 = false;
@@ -1684,7 +1685,7 @@ function openLocation() {
     <input type="search" id="lq" placeholder="Şehir ara"><div class="res" id="lres" style="margin-top:6px"></div>`);
   const pick = async (lat, lon, city) => { st.settings.lat = +(+lat).toFixed(3); st.settings.lon = +(+lon).toFixed(3); st.settings.city = city; st.weather = null; save(); closeSheet(); toast("Konum kaydedildi"); await refresh(true); };
   $("#list").onclick = () => pick(41.015, 28.979, "İstanbul");
-  $("#lgeo").onclick = () => { if (!navigator.geolocation) return toast("Konum desteklenmiyor"); navigator.geolocation.getCurrentPosition(p => pick(p.coords.latitude, p.coords.longitude, "Konumum"), () => toast("Konum izni verilmedi"), { timeout: 10000 }); };
+  $("#lgeo").onclick = () => { if (!navigator.geolocation) return toast("Konum desteklenmiyor"); navigator.geolocation.getCurrentPosition(async p => pick(p.coords.latitude, p.coords.longitude, await placeName(p.coords.latitude, p.coords.longitude) || "Konumum"), () => toast("Konum izni verilmedi"), { timeout: 10000 }); };
   let tm; $("#lq").oninput = e => { clearTimeout(tm); const q = e.target.value.trim(); if (q.length < 2) { $("#lres").innerHTML = ""; return; }
     tm = setTimeout(async () => { try { const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=tr`); const j = await r.json();
       $("#lres").innerHTML = (j.results || []).map(x => `<button data-la="${x.latitude}" data-lo="${x.longitude}" data-n="${esc(x.name)}">${esc(x.name)} <span class="muted tiny">${esc([x.admin1, x.country].filter(Boolean).join(", "))}</span></button>`).join("") || `<p class="muted small">Bulunamadı.</p>`;
@@ -1734,6 +1735,15 @@ function viewSettings(app) {
 
 /* ---------- açılış ---------- */
 let wErr = false;
+/* Koordinattan yer adı. Türkiye'de il adı (İstanbul), başka yerde şehir. Bulunamazsa boş döner. */
+async function placeName(lat, lon) {
+  try { const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=tr`); if (!r.ok) return "";
+    const j = await r.json(), clean = x => (x || "").replace(/\s+(İli|ili|Province)$/, "").trim();
+    return clean(j.countryCode === "TR" ? j.principalSubdivision || j.city : j.city || j.locality || j.principalSubdivision); } catch (e) { return ""; }
+}
+// daha önce "Konumumu kullan" ile kaydedilmiş konumun adını bir kez bul
+async function fixPlaceName() { const s = st.settings; if (s.city !== "Konumum" || s.lat == null || !navigator.onLine) return;
+  const n = await placeName(s.lat, s.lon); if (n && st.settings.city === "Konumum") { st.settings.city = n; save(); if (["bahce", "bugun", "ayarlar", "takvim"].includes((location.hash || "#").slice(1).split("-")[0]) || !location.hash) route(); } }
 async function refresh(force) {
   if (!force) pushSyncSoon();
   if (st.settings.lat == null) { route(); return; }
@@ -1816,7 +1826,7 @@ function drawPush() {
 }
 document.addEventListener("touchstart", () => {}, { passive: true }); // iOS'ta :active basma hissi için
 window.__art = treeArt; // önizleme ve test için
-route(); refresh(false);
+route(); refresh(false); fixPlaceName();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 }
