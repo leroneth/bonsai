@@ -459,7 +459,7 @@ export function mount(host, api) {
   let shadowAt = -1;
   const SPRING_W = 3.8; let rel = null; // bırakma eğrisi
   // Kameranın en yüksek hızı (m/sn; ~12 km/sa, hafif koşu). Duraklar arası mesafe farklı olduğu için hız metreyle sınırlanır.
-  const MAXMS = 3.5;
+  const MAXMS = 5;
   const segLen = p => { if (stops.length < 2) return 3; const i = clamp(Math.floor(p), 0, stops.length - 2); return Math.max(.5, Math.abs(stops[i + 1].s - stops[i].s)); };
   let bench = null, bt = 0, btTo = 0, btw = null, btDone = 0, pendGo = null;
   const poseOf = S => { const p = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y), dx = S.look.x - p.x, dz = S.look.z - p.z; return [p, Math.atan2(-dx, -dz), Math.atan2(S.look.y - p.y, Math.hypot(dx, dz))]; };
@@ -467,6 +467,11 @@ export function mount(host, api) {
   const sm = x => x * x * x * (x * (x * 6 - 15) + 10), vL = new THREE.Vector3();
   const sstep = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const lastCam = { s: 0, lat: 0, y: 1.45, look: new THREE.Vector3() };
+  // Varışta dönüş: kamera son metrelerde yakındaki ağaca bakarken kayınca bakış hızla döner ve durunca birden keser.
+  // Bunun yerine son kısımda bakış, varış duruşunun açısına yumuşakça yerleşir; dönüş hızı varışta sıfırdır.
+  const ghost = new THREE.PerspectiveCamera(), endPose = S => { ghost.position.copy(at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y)); ghost.lookAt(S.look); return ghost.quaternion; };
+  const qT = new THREE.Quaternion();
+  const settleTo = (S, w) => { if (w > 0) cam.quaternion.slerp(endPose(S), w); };
   const remember = (s, lat, y) => { lastCam.s = s; lastCam.lat = lat; lastCam.y = y; lastCam.look.copy(vL); };
   function placeBench() {
     const [pa] = poseOf(stops[0]), [pb] = poseOf(bench), e = bt;
@@ -489,6 +494,8 @@ export function mount(host, api) {
     // yolun ortasında bakış biraz ileriye ve göz hizasına kayar: yere bakmaz, yolu görür
     if (m) { vL.addScaledVector(tan(s), 2.2 * m); vL.y += .35 * m; }
     cam.lookAt(vL); remember(s, lat, y);
+    // kalkışta da bakış ağaçtan yavaşça ayrılır (dönüş sıfır hızla başlar), varışta yavaşça yerleşir
+    if (i !== j) { const w0 = sm(clamp(f / .4, 0, 1)); if (w0 < 1) { qT.copy(cam.quaternion); cam.quaternion.copy(endPose(A)).slerp(qT, w0); } settleTo(B, sm(clamp((f - .5) / .5, 0, 1))); }
     finishCam(i === j ? 0 : Math.sin(Math.PI * f));
   }
   const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
@@ -499,7 +506,7 @@ export function mount(host, api) {
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
     // ileri giderken bakış hemen hedef ağaca kilitlenir; geri giderken yavaşça (bakış hep önde kalır, ters dönmez)
     vL.copy(J.look0).lerp(B.look, sm(fwd ? clamp(e / .4, 0, 1) : e));
-    cam.lookAt(vL); remember(s, lat, y);
+    cam.lookAt(vL); remember(s, lat, y); settleTo(B, sm(clamp((e - .55) / .45, 0, 1)));
     finishCam(Math.min(1, Math.min(e, 1 - e) * 4));
   }
   function finishCam(m) { // m: yolun ortasında olma oranı (durakta 0)
@@ -593,7 +600,7 @@ export function mount(host, api) {
     else if (pos !== target && spring) {
       // Bırakınca: parmağın hızıyla başlar, hedefe yumuşacık süzülür. Beşinci dereceden eğri: varışta hız da ivme de sıfır,
       // yani fren hissi ve "oturma" yok. Süre mesafeden: en yüksek hız sınırı aşılmaz.
-      if (!rel || rel.p1 !== target) { const d = target - pos, Lm = Math.abs(d) * segLen(pos), T = reduce ? .2 : Math.max(1.25, 1.875 * Lm / MAXMS * 1.15);
+      if (!rel || rel.p1 !== target) { const d = target - pos, Lm = Math.abs(d) * segLen(pos), T = reduce ? .2 : Math.max(.95, 1.875 * Lm / MAXMS);
         let v0 = Math.sign(vel) === Math.sign(d) ? vel : 0; v0 = Math.sign(v0) * Math.min(Math.abs(v0), MAXMS / segLen(pos), 1.4 * Math.abs(d) / T);
         rel = { t0: t, p0: pos, p1: target, v0, T }; }
       const u = clamp((t - rel.t0) / (rel.T * 1000), 0, 1), u3 = u * u * u, u4 = u3 * u, u5 = u4 * u;
@@ -604,7 +611,7 @@ export function mount(host, api) {
       // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
       // süre: en yüksek hız sınırı aşılmasın (yavaş başlayıp biten geçişte tepe hız ortalamanın 1,5 katı); çok uzun yolda en fazla 4,5 sn
       if (!tw || tw.to !== target) { const L = Math.abs((stops[target]?.s ?? 0) - lastCam.s);
-        tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(Math.max(1900, 1.5 * L / MAXMS * 1000), 1300, 4500) };
+        tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(Math.max(1500, 1.5 * L / MAXMS * 1000), 1200, 3800) };
         jump = Math.abs(target - pos) > 1.01 ? { a: pos, b: target, s0: lastCam.s, lat0: lastCam.lat, y0: lastCam.y, look0: lastCam.look.clone() } : null; }
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
