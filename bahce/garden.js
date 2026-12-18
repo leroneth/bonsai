@@ -192,7 +192,7 @@ function makeBonsai(tree, sp, season, phase, M) {
 export function mount(host, api) {
   const R = rngOf(42);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.3)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(56, 1, .05, 400);
@@ -228,7 +228,7 @@ export function mount(host, api) {
     const fence = new THREE.Mesh(THREE.mergeGeometries(poles), M.bambooDry); fence.castShadow = fence.receiveShadow = true; world.add(fence);
     const rail = new THREE.Mesh(THREE.mergeGeometries(rails), M.wood); world.add(rail);
     // çitin arkasında bambu korusu
-    const bn = 700, bam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .045, 1, 6), M.bamboo, bn), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const bn = 420, bam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .045, 1, 6), M.bamboo, bn), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < bn; i++) { const s = R() * PL, side = R() < .5 ? -1 : 1, p = at(s), n = nrm(s), off = 5.2 + R() * 4, h = 5 + R() * 4; e.set((R() - .5) * .12, 0, (R() - .5) * .12); q.setFromEuler(e);
       m4.compose(new THREE.Vector3(p.x + n.x * side * off, h / 2, p.z + n.z * side * off), q, new THREE.Vector3(1, h, 1)); bam.setMatrixAt(i, m4); }
     bam.computeBoundingSphere(); bam.castShadow = true; world.add(bam);
@@ -254,7 +254,8 @@ export function mount(host, api) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
     stops = []; pedestals = [];
     // kamera yolun ortasında yürür; her durakta yolun öbür yanına hafifçe çekilip kaideye döner
-    stops.push({ kind: "in", s: 0, lat: 0, y: 1.6, look: at(5).add(new THREE.Vector3(0, 1.1, 0)) });
+    const p1 = at(SP0).addScaledVector(nrm(SP0), PLAT); p1.y = .95;
+    stops.push({ kind: "in", s: 0, lat: -.5, y: 1.6, look: p1.lerp(at(SP0 + 4).setY(1.05), .22) });
     // önce bütün kamera noktaları: arka plan ağaçları hiçbir kameranın dibine düşmesin
     const camAt = i => { const s = SP0 + i * SPD, side = i % 2 ? -1 : 1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
     const cams = list.map((_, i) => camAt(i)).concat([at(0)]);
@@ -285,7 +286,7 @@ export function mount(host, api) {
         const maple = R() < .55, h = 2.6 + R() * 1.6;
         const look = maple ? { leaf: { spring: ["#8cbc5a", "#a2cc6a", "#79a84c"], summer: ["#4c7f36", "#5c9141", "#3f6e2e"], autumn: ["#c7422a", "#e1622c", "#ad3224", "#e79a35"], winter: [] }[season], bare: season === "winter", blossom: season === "spring" && R() < .4 ? ["#f3c2d1", "#f7d6e0"] : null }
           : { leaf: ["#3d5c3a", "#4a6c43", "#33502f"], snow: season === "winter" && SKY.snowy };
-        const tr = makeTree(1000 + i * 10 + k, { h, r0: .09, branches: maple ? 7 : 6, card: maple ? "maple" : "needle", leafS: maple ? .2 : .22, perPad: look.bare ? 0 : 60, twigs: look.bare ? 6 : 0, padH: maple ? 1.2 : .7, spread: maple ? 1.2 : 1.4, dark: !maple, roots: 0, ...look }, M);
+        const tr = makeTree(1000 + i * 10 + k, { h, r0: .09, branches: maple ? 7 : 6, card: maple ? "maple" : "needle", leafS: maple ? .2 : .22, perPad: look.bare ? 0 : 40, twigs: look.bare ? 6 : 0, padH: maple ? 1.2 : .7, spread: maple ? 1.2 : 1.4, dark: !maple, roots: 0, ...look }, M);
         tr.position.copy(q); tr.rotation.y = R() * 6; dyn.add(tr);
       }
       // kaide yanında budanmış çalı (o-karikomi)
@@ -310,7 +311,7 @@ export function mount(host, api) {
     fragmentShader: "uniform vec3 top; uniform vec3 hor; uniform vec3 glow; varying vec3 vP; void main(){ float h = clamp(vP.y,0.,1.); vec3 c = mix(hor, top, pow(h,.55)) + glow * pow(1.-h, 6.); gl_FragColor = vec4(c,1.); }" }));
   nightSky.visible = false; scene.add(nightSky);
   // bulut katmanı
-  const cloudTex = canvasTex(1024, 512, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h;
+  const cloudTex = canvasTex(512, 256, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h;
       const n = fbm3(Math.cos(u * 6.283) * 3 + 9, Math.sin(u * 6.283) * 3, v * 7, 6); const a = clamp((n - .44) * 3.2, 0, 1) * clamp((.55 - Math.abs(v - .3)) * 2.4, 0, 1); const i = (y * w + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = a * 255; } g.putImageData(im, 0, 0); }, 1);
   cloudTex.wrapT = THREE.ClampToEdgeWrapping;
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(250, 32, 16), new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false, opacity: 0 })); scene.add(clouds);
@@ -380,17 +381,21 @@ export function mount(host, api) {
     const A = stops[i], B = stops[j]; if (!A) return;
     const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
-    const ahead = at(Math.min(PL, s + 4)); ahead.y = y - .12;
-    qLook(qA, vA, A.look); qLook(qB, vA, B.look); qLook(qF, vA, ahead);
-    const w = Math.sin(Math.PI * f); qA.slerp(qB, e).slerp(qF, w * .9); cam.quaternion.copy(qA);
+    // bakış doğrudan bir kaideden ötekine kayar
+    qLook(qA, vA, A.look); qLook(qB, vA, B.look); qA.slerp(qB, e); cam.quaternion.copy(qA);
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     const near = Math.round(pos); if (near !== shadowAt && Math.abs(pos - near) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
       sunL.target.position.copy(c); sunL.position.copy(c).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
   }
   function settle() { const n = Math.round(clamp(target, 0, stops.length - 1)); api.onStop?.(n); }
   let lastStop = -1;
+  // döngü yalnızca bir şey değişirken döner; durunca telefon boşta kalır, dokunuşlar gecikmez
+  let looping = false;
+  function kick() { if (!looping && running) { looping = true; lastT = performance.now(); requestAnimationFrame(frame); } }
   function frame(t) {
-    if (!running) return; requestAnimationFrame(frame);
+    if (!running) { looping = false; return; }
+    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== pos;
+    if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { pos += (dragTo - pos) * (1 - Math.exp(-dt * 22)); dirty = true; } }
     else if (pos !== target) { pos += (target - pos) * (1 - Math.exp(-dt * (reduce ? 60 : 4.2))); if (Math.abs(target - pos) < .003) pos = target; dirty = true; }
@@ -405,20 +410,21 @@ export function mount(host, api) {
   /* dokunma: yatay sürükleme bir durak kaydırır, bırakınca en yakına oturur */
   let dragging = false, dragTo = 0, sx = 0, sy = 0, sp0 = 0, lastX = 0, lastXt = 0, vx = 0, decided = false;
   const el = renderer.domElement;
-  el.addEventListener("pointerdown", e => { sx = lastX = e.clientX; sy = e.clientY; sp0 = pos; decided = false; dragging = false; lastXt = performance.now(); vx = 0; el.setPointerCapture(e.pointerId); });
-  el.addEventListener("pointermove", e => { if (!el.hasPointerCapture(e.pointerId)) return; const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!decided && Math.hypot(dx, dy) > 8) { decided = true; dragging = Math.abs(dx) > Math.abs(dy); if (dragging) { sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); } }
+  let pid = null;
+  el.addEventListener("pointerdown", e => { if (pid !== null) return; pid = e.pointerId; sx = lastX = e.clientX; sy = e.clientY; sp0 = pos; decided = false; dragging = false; lastXt = performance.now(); vx = 0; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+  el.addEventListener("pointermove", e => { if (e.pointerId !== pid) return; const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
     if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 - (e.clientX - sx) / (w * .7), -.2, stops.length - .8);
-    const now = performance.now(); vx = (e.clientX - lastX) / Math.max(1, now - lastXt); lastX = e.clientX; lastXt = now; dirty = true; });
+    const now = performance.now(); vx = (e.clientX - lastX) / Math.max(1, now - lastXt); lastX = e.clientX; lastXt = now; kick(); });
   // bırakınca: biraz bile sürüklediysen (ya da hızlıca fırlattıysan) o yöndeki kaideye geç, çok azsa yerine dön
-  const up = e => { if (!dragging) return; dragging = false; const base = Math.round(sp0), d = dragTo - base, fl = -vx;
-    let k = Math.abs(d) > .15 ? Math.sign(d) * Math.max(1, Math.round(Math.abs(d))) : Math.abs(fl) > .35 ? Math.sign(fl) : 0;
-    target = clamp(base + k, 0, stops.length - 1); };
+  const up = e => { if (e.pointerId !== pid) return; pid = null; if (!dragging) return; dragging = false; const base = Math.round(sp0), d = dragTo - base, fl = -vx;
+    let k = Math.abs(d) > .12 ? Math.sign(d) * Math.max(1, Math.round(Math.abs(d))) : Math.abs(fl) > .3 ? Math.sign(fl) : 0;
+    target = clamp(base + k, 0, stops.length - 1); kick(); };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 
   function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
     // kartlar ekranın altını kapladığı için görüntünün merkezini biraz yukarı al
-    cam.setViewOffset(w, h, 0, h * .11, w, h); cam.updateProjectionMatrix(); dirty = true; }
+    cam.setViewOffset(w, h, 0, h * .11, w, h); cam.updateProjectionMatrix(); dirty = true; kick(); }
   addEventListener("resize", resize);
 
   let sig = "";
@@ -427,17 +433,17 @@ export function mount(host, api) {
     const nsig = s2 + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "")).join(",");
     if (s2 !== season) { season = s2; M = materials(season); world.clear(); buildStatic(); }
     if (nsig !== sig) { sig = nsig; buildStops(list); target = pos = clamp(Math.round(pos), 0, stops.length - 1); lastStop = -1; }
-    applyWeather(); dirty = true;
+    applyWeather(); dirty = true; kick();
   }
   buildStatic(); sync(); resize();
-  requestAnimationFrame(frame);
+  kick();
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    sync, go(i) { lastStop = -1; target = clamp(i, 0, stops.length - 1); }, get stop() { return Math.round(target); }, count: () => stops.length,
-    pause() { running = false; }, resume() { if (running) return; running = true; lastT = performance.now(); dirty = true; resize(); requestAnimationFrame(frame); },
-    render() { dirty = true; placeCam(); renderer.render(scene, cam); },
-    info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging }),
+    sync, go(i) { lastStop = -1; target = clamp(i, 0, stops.length - 1); kick(); }, get stop() { return Math.round(target); }, count: () => stops.length,
+    pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
+    render() { placeCam(); renderer.render(scene, cam); },
+    info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging, looping }),
     dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
   };
 }

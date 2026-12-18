@@ -395,7 +395,7 @@ body.g3d{overflow:hidden}body.g3d .niwa{display:none}
 body.g3d #app{position:relative;z-index:1;pointer-events:none}
 body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload{pointer-events:none}
 .gtop h1,.gtop .sub{text-shadow:0 0 12px color-mix(in srgb,var(--bg) 85%,transparent),0 0 2px color-mix(in srgb,var(--bg) 70%,transparent)}
-.gtop .sub{color:var(--ink)}.gbeta{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.gtop .sub{color:var(--ink)}.gbeta{border:0;color:inherit;font-family:inherit;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
 .gload{position:fixed;left:0;right:0;top:44%;text-align:center;font-family:Mincho,Georgia,serif;font-size:17px;color:var(--ink);text-shadow:0 0 10px var(--bg)}
 .gbottom{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
 .gdots{display:flex;justify-content:center;gap:8px;margin:0 0 10px}
@@ -410,7 +410,14 @@ body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload{pointer-events:none}
 .gsum h2{font-family:Mincho,Georgia,serif;font-weight:500;font-size:24px;margin:0}
 .gswipe{margin:10px 0 0!important;color:var(--mute)}
 .gcards .qr .nm{display:none}
-body.g3d::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 150px);z-index:1;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 70%,transparent),transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(#000 55%,transparent);mask:linear-gradient(#000 55%,transparent)}
+body.g3d::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 150px);z-index:1;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 72%,transparent),transparent)}
+/* 3D'nin üstünde canlı bulanıklık (backdrop-filter) iPhone'da her karede yeniden hesaplanır: hem yavaşlatır hem katmanları kaybettirebilir.
+   Bahçede yüzeyler bulanıksız, biraz daha opak */
+body.g3d .card,body.g3d .al,body.g3d .iconbtn,body.g3d .nav,body.g3d .gdots button{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.g3d .gcards .card{background:color-mix(in srgb,var(--solid) 90%,transparent)}
+body.g3d .gcards .al.frost{background:color-mix(in srgb,var(--frostbg) 94%,transparent)}body.g3d .gcards .al.clay{background:color-mix(in srgb,var(--claybg) 94%,transparent)}body.g3d .gcards .al.sun{background:color-mix(in srgb,var(--sunbg) 94%,transparent)}body.g3d .gcards .al.moss{background:color-mix(in srgb,var(--mossbg) 94%,transparent)}
+body.g3d .nav{background:color-mix(in srgb,var(--bg) 92%,transparent)}body.g3d .iconbtn{background:color-mix(in srgb,var(--solid) 88%,transparent)}
+.gfps{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 96px);z-index:5;font:600 12px ui-monospace,monospace;background:rgba(0,0,0,.6);color:#fff;padding:4px 8px;border-radius:8px}
 .gentry{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
 .gentry b{display:block;font-family:Mincho,Georgia,serif;font-weight:500;font-size:20px}.gentry small{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}
 .gentry svg{width:28px;height:28px;color:var(--moss);flex:none}
@@ -872,10 +879,14 @@ function viewGarden(app) {
   document.body.classList.add("g3d");
   let host = $("#garden3d"); if (!host) { host = document.createElement("div"); host.id = "garden3d"; document.body.prepend(host); } host.hidden = false;
   const s = st.settings, td = new Date();
-  app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""} · <span class="gbeta">deneme</span></div></div><a class="iconbtn" href="#bugun" aria-label="Bugün sayfasına dön">${ic("x")}</a></div>
+  app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""} · <button class="gbeta" id="gbeta" aria-label="Deneme: dokununca hız göstergesi">deneme</button></div></div><a class="iconbtn" href="#bugun" aria-label="Bugün sayfasına dön">${ic("x")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
     <div class="gbottom"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>`;
   gCards();
+  $("#gbeta").onclick = () => { if (window.__gfps) { clearInterval(window.__gfps); window.__gfps = 0; $("#gfps")?.remove(); return; }
+    const d = document.createElement("div"); d.id = "gfps"; d.className = "gfps"; document.body.appendChild(d); let n = 0, t0 = performance.now();
+    const tick = () => { n++; if (window.__gfps) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    window.__gfps = setInterval(() => { const t = performance.now(), i = G?.info?.() || {}; d.textContent = `${Math.round(n * 1000 / (t - t0))} fps · ${i.calls ?? "-"} çizim · ${Math.round((i.tris || 0) / 1000)}k üçgen`; n = 0; t0 = t; }, 1000); };
   if (G) { G.resume(); G.sync(); return; }
   if (gLoading) return;
   const ok = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch (e) { return false; } })();
@@ -884,7 +895,8 @@ function viewGarden(app) {
   import("./bahce/garden.js").then(m => { gLoading = false; G = m.mount(host, gApi); window.__G = G; const l = $("#gload"); if (l) l.hidden = true; if (!document.body.classList.contains("g3d")) G.pause(); })
     .catch(err => { gLoading = false; console.error(err); const l = $("#gload"); if (l) l.textContent = "Bahçe yüklenemedi. İnternet bağlantını kontrol edip yeniden dene."; });
 }
-function gCards() {
+function gCards() { try { gCards0(); } catch (err) { console.error(err); const el = $("#gcards"); if (el) { el.classList.remove("moving"); el.innerHTML = `<div class="card small">Kart çizilemedi: ${esc(String(err && err.message || err))}</div>`; } } }
+function gCards0() {
   const el = $("#gcards"); if (!el) return;
   const L = gardenStops(), n = L.length + 1; gStop = clampI(gStop, 0, n - 1);
   $("#gdots").innerHTML = Array.from({ length: n }, (_, i) => `<button class="${i === gStop ? "on" : ""}" data-gs="${i}" aria-label="${i === 0 ? "Giriş" : L[i - 1].kind === "c" ? "Çelikler" : esc(L[i - 1].t.name)}"></button>`).join("");
