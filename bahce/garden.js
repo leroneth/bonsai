@@ -206,7 +206,7 @@ export function mount(host, api) {
   const at = s => s < 0 ? path.getPointAt(0).addScaledVector(path.getTangentAt(0), s) : path.getPointAt(clamp(s / PL, 0, 1)), tan = s => path.getTangentAt(clamp(s / PL, 0, 1)), nrm = s => { const t = tan(s); return new THREE.Vector3(-t.z, 0, t.x); };
 
   let stops = [], pedestals = [], dyn = new THREE.Group(); world.add(dyn);
-  const SP0 = 3.4, SPD = 3.3, PLAT = 1.45, CLAT = .4; // ilk kaide, kaideler arası, kaide ve kamera yanal uzaklığı (m)
+  const SP0 = 3.4, SPD = 3.3, PLAT = 1.45, CLAT = .25, CBACK = 1.5; // ilk kaide, kaideler arası, kaide ve kamera yanal uzaklığı, kameranın kaideden geride durduğu mesafe (m)
   const SKY = { sun: new THREE.Vector3(), el: .5, cloud: 0, night: false };
 
   /* zemin ve sabit bahçe */
@@ -255,10 +255,10 @@ export function mount(host, api) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
     stops = []; pedestals = [];
     // kamera yolun ortasında yürür; her durakta yolun öbür yanına hafifçe çekilip kaideye döner
-    // açılış: girişin 2,5 m gerisinden yolun iki yanını ve ilk kaideleri gören geniş bakış
-    stops.push({ kind: "in", s: -2.5, lat: 0, y: 1.75, look: at(SP0 + 3.5).setY(.7) });
+    // açılış: girişin 4,6 m gerisinden, ilk iki kaidenin ortasına bakan geniş bakış (dar dikey ekranda ikisi de görünsün)
+    stops.push({ kind: "in", s: -4.6, lat: 0, y: 1.9, look: at(SP0 + 3.5).setY(.7) });
     // önce bütün kamera noktaları: arka plan ağaçları hiçbir kameranın dibine düşmesin
-    const camAt = i => { const s = SP0 + i * SPD, side = i % 2 ? 1 : -1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
+    const camAt = i => { const s = SP0 + i * SPD - CBACK, side = i % 2 ? 1 : -1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
     const cams = list.map((_, i) => camAt(i)).concat([at(0)]);
     const clear = q => cams.every(c => Math.hypot(c.x - q.x, c.z - q.z) > 2.2);
     list.forEach((it, i) => {
@@ -295,9 +295,11 @@ export function mount(host, api) {
       { const q = ped.clone().addScaledVector(n, side * .7).addScaledVector(tg, (R() < .5 ? -1 : 1) * .85);
         const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); }
       const look = ped.clone(); look.y = top + .24;
-      stops.push({ kind: it.kind, id: it.id, s, lat: -side * CLAT, y: 1.45, look, ped, g, bz: it.kind === "c" ? null : bz });
+      // çapraz bakış: kamera kaideye yandan değil, yolun gerisinden ~45° açıyla bakar; duraklar arası dönüş 180° yerine ~90° olur
+      stops.push({ kind: it.kind, id: it.id, s: s - CBACK, lat: -side * CLAT, y: 1.45, look, ped, g, bz: it.kind === "c" ? null : bz });
       pedestals.push(g);
     });
+    if (stops.length > 1) { const p1 = stops[1].ped, p2 = (stops[2] || stops[1]).ped, L = stops[0].look; L.set(p1.x * .6 + p2.x * .4, .6, p1.z * .6 + p2.z * .4); }
   }
 
   /* gökyüzü, ışık, hava */
@@ -378,7 +380,10 @@ export function mount(host, api) {
   const vA = new THREE.Vector3(), tmp = new THREE.Vector3(), mtx = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qF = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const qLook = (q, eye, tgt) => q.setFromRotationMatrix(mtx.lookAt(eye, tgt, UP));
   let shadowAt = -1;
+  let jump = null; // { a, b }: uzak kaideye doğrudan geçiş, aradaki kaidelere dönmeden
+  const sstep = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   function placeCam() {
+    if (jump) return placeJump();
     const i = clamp(Math.floor(pos), 0, stops.length - 1), j = clamp(i + 1, 0, stops.length - 1), f = clamp(pos - i, 0, 1), e = f * f * (3 - 2 * f);
     const A = stops[i], B = stops[j]; if (!A) return;
     const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
@@ -386,15 +391,30 @@ export function mount(host, api) {
     // Bakış bir kaideden ötekine yavaşça döner. Kaideler yolun iki yanında olduğu için dönüş 180°'ye yaklaşır;
     // kısa yoldan dönmek ortada aniden ters yöne sıçratır. Bu yüzden dönüş her zaman yolun ilerisinden geçer
     // ve açı konuma bağlı tek bir sürekli değerdir: sürüklerken geri gelsen de sıçrama olmaz.
-    const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
     const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
     const [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), yf = yp(camA, at(Math.min(PL, (A.s + B.s) / 2 + 4)))[0];
-    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     const yaw = i === j ? ya : ya + (wrap(yf - ya) + wrap(yb - yf)) * e;
     const pitch = lerp(pa, pb, e) * (1 - .7 * Math.sin(Math.PI * f));   // yolda göz hizasına kalkar, aşağı bakmaz
     cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+    finishCam(Math.sin(Math.PI * f));
+  }
+  const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // Doğrudan geçiş: kamera yol boyunca yürür, başta yola döner, sonda hedef kaideye; aradaki kaidelere bakmaz
+  function placeJump() {
+    const A = stops[Math.round(jump.a)], B = stops[jump.b], e = clamp((pos - jump.a) / (jump.b - jump.a), 0, 1);
+    const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, sstep(e)), y = lerp(A.y, B.y, sstep(e));
+    vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
+    const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
+    const dir = Math.sign(B.s - A.s) || 1, [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), yt = yp(vA, at(clamp(s + dir * 3, -3, PL)).setY(y))[0];
+    const w1 = sstep(e / .3), w2 = sstep((e - .7) / .3);
+    const yaw = yt + wrap(ya - yt) * (1 - w1) + wrap(yb - yt) * w2, pitch = pa * (1 - w1) + pb * w2;
+    cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+    finishCam(Math.min(1, Math.min(e, 1 - e) * 4));
+  }
+  function finishCam(m) { // m: yolun ortasında olma oranı (durakta 0)
     // kartlar uzunsa ağaç üstteki boşluğa sığsın: kamera biraz geri çekilir (durakta), görüntü merkezi boşluğun ortasına kayar
-    if (fr.back > .001) { const k = 1 - Math.sin(Math.PI * f) * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
+    if (fr.back > .001) { const k = 1 - m * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     const near = Math.round(pos); if (near !== shadowAt && Math.abs(pos - near) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
       sunL.target.position.copy(c); sunL.position.copy(c).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
@@ -429,7 +449,7 @@ export function mount(host, api) {
   let insp = null; // { st, obj, home:{parent,pos,quat}, from:Matrix, t, dir, ry, rx, vy }
   const setLayer = (o, l) => o.traverse(x => x.layers.set(l));
   function enterInspect(st) {
-    const obj = st.bz; if (!obj || insp) return;
+    const obj = st.bz; if (!obj || insp) return; pos = target; vel = 0; spring = false; tw = null; jump = null;
     insp = { st, obj, home: { parent: obj.parent, pos: obj.position.clone(), quat: obj.quaternion.clone(), scale: obj.scale.clone() }, t: 0, dir: 1, ry: 0, rx: 0, vy: 0 };
     obj.updateMatrixWorld(); insp.wPos = new THREE.Vector3(); insp.wQuat = new THREE.Quaternion(); obj.matrixWorld.decompose(insp.wPos, insp.wQuat, new THREE.Vector3());
     scene.attach(obj); setLayer(obj, L1); captureBackground(); setLayer(obj, L1);
@@ -462,7 +482,7 @@ export function mount(host, api) {
   function kick() { if (!looping && running) { looping = true; lastT = performance.now(); requestAnimationFrame(frame); } }
   function frame(t) {
     if (!running) { looping = false; return; }
-    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== pos || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t % 1 !== 0 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
+    const busy = dragging || pos !== target || !!fall || dirty || lastStop !== target || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t % 1 !== 0 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
     if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (insp) { stepInspect(dt); if (insp) { drawInspect(); return; } dirty = true; }
@@ -473,10 +493,11 @@ export function mount(host, api) {
       if (Math.abs(target - pos) < .002 && Math.abs(vel) < .03) { pos = target; vel = 0; spring = false; } dirty = true; }
     else if (pos !== target) {
       // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
-      if (!tw || tw.to !== target) tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1500 + 300 * (Math.abs(target - pos) - 1), 1000, 2600) };
+      if (!tw || tw.to !== target) { tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1500 + 300 * (Math.abs(target - pos) - 1), 1000, 2600) };
+        jump = Math.abs(target - pos) > 1.01 && Math.abs(pos - Math.round(pos)) < .03 ? { a: pos, b: target } : null; }
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-      pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) tw = null; dirty = true; }
-    if (!dragging && pos === target && lastStop !== pos) { lastStop = pos; settle(); }
+      pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
+    if (!dragging && lastStop !== target && Math.abs(pos - target) < .025 && Math.abs(vel) < .25 && Number.isInteger(target)) { lastStop = target; settle(); }
     if (fall) { const p = fall.geometry.attributes.position, snow = fall.userData.kind === "snow", sp = snow ? .6 : 7;
       for (let i = 0; i < p.count; i += snow ? 1 : 2) { let y = p.getY(i) - sp * dt; let x = p.getX(i) + (snow ? Math.sin(t / 900 + i) * .003 : 0);
         if (y < 0) y += 9; p.setXY(i, x, y); if (!snow) p.setXY(i + 1, x + .02, y - .28); }
@@ -501,16 +522,16 @@ export function mount(host, api) {
     const now = performance.now();
     if (insp) { // incelemede sürükleme ağacı döndürür
       if (!decided && Math.hypot(dx, dy) > 4) { decided = true; rot = true; }
-      if (rot) { const mx = e.clientX - lastX; insp.ry += mx * .012; insp.vy = mx * .012 / Math.max(.008, (now - lastXt) / 1000); insp.rx = clamp(insp.rx + (e.movementY || 0) * .004, -.35, .35); kick(); }
+      if (rot) { const mx = e.clientX - lastX; insp.ry += mx * .012; insp.vy = mx * .012 / Math.max(.008, (now - lastXt) / 1000); kick(); } // yalnızca dikey eksende döner
       lastX = e.clientX; lastXt = now; return; }
-    if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { tw = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
+    if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8; if (dragging) { tw = null; jump = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
     if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 - (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sola sürükle = ilerle
     const v = (e.clientX - lastX) / Math.max(1, now - lastXt); vx = vx * .5 + v * .5; lastX = e.clientX; lastXt = now; kick(); });
   const up = e => { if (e.pointerId !== pid) return; pid = null;
     if (insp) { if (!decided) { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); ray.layers.set(L1);
         const hit = ray.intersectObject(insp.obj, true).length > 0; ray.layers.set(0); if (!hit) leaveInspect(); } rot = false; kick(); return; }
     if (!dragging) { // kısa dokunuş: o ağaca git; zaten oradaysan incele
-      if (!decided && performance.now() - t0 < 450) { const k = pick(e); if (k != null) { if (k === Math.round(pos) && pos === target && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { api.onMove?.(); lastStop = -1; spring = false; tw = null; target = k; kick(); } } }
+      if (!decided && performance.now() - t0 < 450) { const k = pick(e); if (k != null) { if (k === Math.round(target) && Math.abs(pos - target) < .03 && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { api.onMove?.(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); } } }
       return; }
     dragging = false; const w = el.clientWidth || 400, base = Math.round(sp0), d = dragTo - base;
     vel = clamp(-vx * 1000 / (w * .7), -8, 8); // parmağın hızı, durak/sn (sola = ileri)
@@ -541,8 +562,8 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; lastStop = -1; spring = false; tw = null; target = clamp(i, 0, stops.length - 1); kick(); },
-    inspect(on) { const st = stops[Math.round(pos)]; if (on && st && pos === target) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
+    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
+    inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
     render() { placeCam(); renderer.render(scene, cam); },
     screenOf(k) { const st = stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
