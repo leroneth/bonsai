@@ -13,7 +13,7 @@ Hedef: uygulama açıldığında fotoğraf gerçekliğinde bir Japon bahçesi k�
 | Gökyüzü, güneş, bulut, yağmur, kar, gece | Ben, kodla |
 | Kamera, kaydırma, kartlar, veri, sıkıştırma | Ben |
 
-**Bu sürüm: v3 (18 Aralık 2026).** Kaideler yine yolun bir sağında bir solunda (v2’de hepsi sağdaydı); açılış kamerası girişin 2,5 m gerisinde ve 1,75 m yükseklikte. Başlangıç dosyası: `bahce_baslangic_v3.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
+**Bu sürüm: v4 (18 Aralık 2026).** Yeni: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Kaideler yolun bir sağında bir solunda; açılış kamerası girişin 2,5 m gerisinde ve 1,75 m yükseklikte. Başlangıç dosyası: `bahce_baslangic_v4.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
 
 ## Klasör yapısı
 
@@ -53,7 +53,7 @@ Telefon dikey tutulur ve görüş açısı dardır: dikeyde 56°, yatayda yakla�
 
 - **Önizleme:** `ONIZLEME` koleksiyonundaki `kamera_XX` kameraları uygulamanın gördüğünü gösterir. Zaman çizelgesinde 1–12. kareler duraklara bağlı; oklarla gezerek her durağa bak.
 - **Kaidenin arkası sahne gibi:** kameradan bakınca bonsainin arkasında 1–3 m mesafede yaprak, gövde ve çit katmanları olsun; boş gökyüzü değil.
-- **Kamera koridoru:** `REF_kamera_yolu` çizgisinin 0,8 m yakınına, zeminden 0,5 m yükseğe hiçbir şey koyma (dal, yaprak, fener). Kamera yürürken içinden geçer.
+- **Kamera koridoru:** `REF_kamera_yolu` çizgisinin 0,8 m yakınına, zeminden 0,5 m yükseğe hiçbir şey koyma (dal, yaprak, fener). Kamera yürürken içinden geçer. Ayrıca her \`cam\_XX\` noktası ile arkasındaki \`REF\_kamera\_geri\_XX\` noktası arası (1,6 m) da boş kalsın: kartlar uzunken kamera oraya kadar geri çekilir.
 - **Kaide ile kamera arası açık kalsın:** bonsainin önünü kapatan çalı ya da dal olmasın.
 - **Ön plan:** kameranın hemen önündeki zemin kartların altında kalır; orada ayrıntıya emek harcama.
 

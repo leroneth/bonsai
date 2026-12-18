@@ -87,6 +87,9 @@ for stp in L["stops"]:
     px, py, pz = stp["ped"]; side = stp["side"]; n = stp["nrm"]; t = stp["tan"]
     pe = "bench" if nm == "bench" else f"ped_{nm}"; ce = "cam_bench" if nm == "bench" else f"cam_{nm}"
     empty(pe, B(px, py, pz), C_PTS, "CUBE", .12); empty(ce, B(*stp["cam"]), C_PTS, "ARROWS", .25)
+    # kartlar uzunken kameranın geri çekilebileceği en uzak nokta (bakış yönünün tersine 1,6 m)
+    cx_, cy_, cz_ = stp["cam"]; lx_, ly_, lz_ = px, py + .24, pz; dx_, dz_ = cx_ - lx_, cz_ - lz_; dl_ = math.hypot(dx_, dz_) or 1
+    empty(f"REF_kamera_geri_{nm}", B(cx_ + dx_ / dl_ * 1.6, cy_ + .15, cz_ + dz_ / dl_ * 1.6), C_REF, "SINGLE_ARROW", .3)
     yaw = math.atan2(-n[1], n[0])   # kaide yolun normaline dönük
     if nm == "bench":
         top = box("REF_celik_sehpasi", (1.2, .42, .05), B(px, py - .025, pz), C_REF, M["ahsap"], .005); top.rotation_euler[2] = yaw + math.pi / 2
@@ -141,15 +144,15 @@ sun = bpy.data.lights.new("onizleme_gunes", "SUN"); sun.energy = 3.5; so = bpy.d
 w = bpy.data.worlds.new("Dunya"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.62, .72, .84, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 # ---------- dosya içinde okunacak not ----------
-txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v3.md")
-txt.write(open("/home/claude/blend/KISITLAR_v3.md").read())
-sc["bahce_surum"] = "v3"
+txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v4.md")
+txt.write(open("/home/claude/blend/KISITLAR_v4.md").read())
+sc["bahce_surum"] = "v4"
 for a in bpy.data.screens:
     pass
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v3.blend", compress=True)
+bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v4.blend", compress=True)
 print("saved blend")
 
 # ayrıca GLB: noktalar ve referans (başka Blender sürümleri için yedek)
 for o in C_CAM.objects: o.hide_set(False)
-bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v3.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v4.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 print("saved glb")
