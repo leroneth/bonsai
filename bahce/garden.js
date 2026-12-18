@@ -206,6 +206,9 @@ export function mount(host, api) {
   const at = s => s < 0 ? path.getPointAt(0).addScaledVector(path.getTangentAt(0), s) : path.getPointAt(clamp(s / PL, 0, 1)), tan = s => path.getTangentAt(clamp(s / PL, 0, 1)), nrm = s => { const t = tan(s); return new THREE.Vector3(-t.z, 0, t.x); };
 
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  // kaide fenerleri: hepsi tek çizimde; gece bulunduğun kaidenin feneri ağacı sarı ışıkla aydınlatır
+  const lampWin = new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xffb45a, emissiveIntensity: 0, roughness: .9 });
+  const stopLamp = new THREE.PointLight(0xffb45a, 0, 4.5, 1.6); scene.add(stopLamp); let lampAt = -1;
   let stops = [], pedestals = [], dyn = new THREE.Group(); world.add(dyn);
   const SP0 = 3.4, SPD = 3.3, PLAT = 1.45, CLAT = .25, CBACK = 1.5; // ilk kaide, kaideler arası, kaide ve kamera yanal uzaklığı, kameranın kaideden geride durduğu mesafe (m)
   const SKY = { sun: new THREE.Vector3(), el: .5, cloud: 0, night: false };
@@ -252,7 +255,7 @@ export function mount(host, api) {
     const shojiT = canvasTex(256, 128, (c, w, h) => { c.fillStyle = "#efe6d2"; c.fillRect(0, 0, w, h); c.strokeStyle = "#3b2a1f"; c.lineWidth = 3;
       for (let x = 0; x <= w; x += w / 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y <= h; y += h / 6) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
       c.lineWidth = 7; for (let x = 0; x <= w; x += w / 4) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } }, 1);
-    const shoji = new THREE.MeshStandardMaterial({ map: shojiT, roughness: .9, emissive: 0xffc27a, emissiveIntensity: 0 }); g.userData.shoji = shoji;
+    const shoji = new THREE.MeshStandardMaterial({ map: shojiT, emissiveMap: shojiT, roughness: .9, emissive: 0xffb062, emissiveIntensity: 0 }); g.userData.shoji = shoji;
     const thatch = new THREE.MeshStandardMaterial({ color: season === "winter" ? 0xcfd2d4 : 0x6f604a, roughness: 1, side: THREE.DoubleSide });
     add(new THREE.BoxGeometry(9.6, .4, 6.6), M.stone, 0, .2, 0);
     add(new THREE.BoxGeometry(9, .12, 6), M.wood, 0, .56, 0);
@@ -282,14 +285,14 @@ export function mount(host, api) {
   /* duraklar: 0 giriş, sonra her ağaç bir kaide, en sonda çelik sehpası */
   function buildStops(list) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
-    stops = []; pedestals = []; bench = null;
+    stops = []; pedestals = []; bench = null; lampAt = -1; const lampStone = [], lampGlass = [];
     const cut = list.find(x => x.kind === "c"); list = list.filter(x => x.kind !== "c");
     // kamera yolun ortasında yürür; her durakta yolun öbür yanına hafifçe çekilip kaideye döner
     // açılış: girişin 4,6 m gerisinden, ilk iki kaidenin ortasına bakan geniş bakış (dar dikey ekranda ikisi de görünsün)
     stops.push({ kind: "in", s: -4.6, lat: 0, y: 1.9, look: at(SP0 + 3.5).setY(.7) });
     // önce bütün kamera noktaları: arka plan ağaçları hiçbir kameranın dibine düşmesin
     const camAt = i => { const s = SP0 + i * SPD - CBACK, side = i % 2 ? 1 : -1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
-    const BS = 3.0, BLAT = 1.3, bCamS = BS - 1.35; // çelik sehpası: girişin sağında, ilk kaidenin önünde
+    const BS = 2.3, BLAT = 1.45, bCamS = BS - 1.35; // çelik sehpası: girişin sağında, ilk kaidenin önünde
     const cams = list.map((_, i) => camAt(i)).concat([at(0), at(bCamS).addScaledVector(nrm(bCamS), -.3)]);
     const clear = q => cams.every(c => Math.hypot(c.x - q.x, c.z - q.z) > 2.2);
     list.forEach((it, i) => {
@@ -328,12 +331,20 @@ export function mount(host, api) {
       { const q = ped.clone().addScaledVector(n, side * .7).addScaledVector(tg, (R() < .5 ? -1 : 1) * .85);
         const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); }
       const look = ped.clone(); look.y = top + .24;
+      // alçak taş fener (oki-dōrō): kaidenin yol tarafında, kameraya yakın köşede; ağacın önünü kapatmaz
+      const lamp = ped.clone().addScaledVector(tg, -.65).addScaledVector(n, -side * .45); lamp.y = 0;
+      { const a = R() * 3, put = (g0, y) => { g0.rotateY(a); g0.translate(lamp.x, y, lamp.z); return g0; };
+        lampStone.push(put(new THREE.BoxGeometry(.24, .06, .24), .03), put(new THREE.CylinderGeometry(.05, .06, .17, 6), .145), put(new THREE.BoxGeometry(.2, .04, .2), .25),
+          put(new THREE.BoxGeometry(.16, .15, .16), .345), put(new THREE.ConeGeometry(.2, .13, 4).rotateY(Math.PI / 4), .485), put(new THREE.SphereGeometry(.03, 6, 4), .565));
+        lampGlass.push(put(new THREE.BoxGeometry(.172, .075, .172), .345)); }
+      lamp.y = .42;
       // kayıtlı "ön": ağaç, kameraya kullanıcının seçtiği yüzüyle bakar
       if (bz && it.front != null) { const cp = at(s - CBACK).addScaledVector(nrm(s - CBACK), -side * CLAT), cy = Math.atan2(-(look.x - cp.x), -(look.z - cp.z)); bz.rotation.y = cy + Math.PI + it.front - g.rotation.y; }
       // çapraz bakış: kamera kaideye yandan değil, yolun gerisinden ~45° açıyla bakar; duraklar arası dönüş 180° yerine ~90° olur
-      stops.push({ kind: it.kind, id: it.id, s: s - CBACK, lat: -side * CLAT, y: 1.45, look, ped, g, bz: it.kind === "c" ? null : bz });
+      stops.push({ kind: it.kind, id: it.id, s: s - CBACK, lat: -side * CLAT, y: 1.45, look, ped, g, lamp, bz: it.kind === "c" ? null : bz });
       pedestals.push(g);
     });
+    if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin); a.castShadow = a.receiveShadow = true; dyn.add(a, b); }
     if (cut) { // aynı kaide kodu, ayrı durak
       const p = at(BS), n = nrm(BS), ped = p.clone().addScaledVector(n, BLAT), top = .62, g = new THREE.Group(); g.position.copy(ped); g.rotation.y = Math.atan2(n.x, n.z) + .12;
       const wood = M.wood, tb = new THREE.Mesh(new THREE.BoxGeometry(1.2, .05, .42), wood); tb.position.y = top; tb.castShadow = tb.receiveShadow = true; g.add(tb);
@@ -393,26 +404,30 @@ export function mount(host, api) {
     SKY.sun.setFromSphericalCoords(1, phi, Math.PI - theta);
     su.sunPosition.value.copy(SKY.sun); su.turbidity.value = lerp(3, 14, SKY.cloud); su.rayleigh.value = lerp(1.4, .6, SKY.cloud) * (SKY.night ? .25 : 1);
     const day = clamp(Math.sin(Math.max(el, 0)) * 2.2, 0, 1), dim = 1 - .62 * SKY.cloud;
-    sunL.intensity = SKY.night ? .9 : 3.0 * day * dim + .12;
+    sunL.intensity = SKY.night ? 1.1 : 3.0 * day * dim + .12;
     sunL.color.setHSL(lerp(.07, .11, day), lerp(.8, .35, day), lerp(.62, .9, day));
     if (SKY.night) sunL.color.set(0x9db2d8); // ay ışığı
-    hemi.intensity = SKY.night ? .75 : lerp(.7, 1.05, day) * (1 - .2 * SKY.cloud) + .35 * SKY.cloud;
+    hemi.intensity = SKY.night ? .95 : lerp(.7, 1.05, day) * (1 - .2 * SKY.cloud) + .35 * SKY.cloud;
     hemi.color.set(SKY.night ? 0x4a5f8c : SKY.cloud > .6 ? 0xd9dde2 : 0xdbe7f3); hemi.groundColor.set(SKY.night ? 0x1c2230 : 0x6b6450);
     // alacakaranlık: güneş ufkun altına inince Preetham yerine geçişli kubbe
     const dusk = clamp((.03 - el) / .25, 0, 1); nightSky.visible = dusk > 0; sky.visible = dusk < 1;
-    nightSky.material.uniforms.top.value.set(0x0b1631).lerp(new THREE.Color(0x3d5a8a), 1 - dusk);
+    nightSky.material.uniforms.top.value.set(0x111f40).lerp(new THREE.Color(0x3d5a8a), 1 - dusk);
     nightSky.material.uniforms.hor.value.set(0x2c3b5e).lerp(new THREE.Color(0xd99a6c), (1 - dusk) * .8);
     nightSky.material.uniforms.glow.value.set(0x2a1a10).multiplyScalar(1 - dusk);
     const fogC = SKY.night ? new THREE.Color(0x141b2b) : new THREE.Color().setHSL(.58, lerp(.35, .08, SKY.cloud), lerp(.62, .78, day) * (1 - .1 * SKY.cloud));
     if (!SKY.night && el < .18) fogC.lerp(new THREE.Color(0xf1c79a), clamp((.18 - el) * 4, 0, .6));
-    if (SKY.night) fogC.set(0x202b44);
+    // karanlıkta sis gökyüzünün ufuk rengine karışır: uzaktaki ev ve ağaçlar gökyüzünden açık, soluk bir leke gibi durmaz
+    fogC.multiplyScalar(lerp(.5, 1, clamp((el + .06) / .2, 0, 1))); // güneş battıkça sis de kararır
+    if (dusk > 0) fogC.lerp(nightSky.material.uniforms.top.value.clone().multiplyScalar(.7), Math.sqrt(dusk)); // uzaktaki siluetler gökyüzünden koyu kalır
     scene.fog = new THREE.FogExp2(fogC, SKY.night ? .03 : lerp(.022, .06, SKY.cloud * .7 + (code === 45 || code === 48 ? .6 : 0)));
     clouds.material.opacity = SKY.cloud * (SKY.night ? .25 : .95); clouds.material.color.set(SKY.cloud > .6 ? 0xc6cbd2 : 0xffffff);
     if (SKY.night) clouds.material.color.set(0x2a3346);
     stars.material.opacity = SKY.night ? 1 - SKY.cloud : 0; moon.material.opacity = SKY.night ? 1 - SKY.cloud * .8 : 0;
     moon.position.set(-60, 120, -180); moon.lookAt(0, 0, 0);
-    renderer.toneMappingExposure = SKY.night ? 1.05 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud);
-    lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; if (house) house.userData.shoji.emissiveIntensity = lanternLight.intensity ? .9 : 0;
+    renderer.toneMappingExposure = SKY.night ? 1.12 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud);
+    lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; stopLamp.intensity = lanternLight.intensity ? 2.2 : 0;
+    if (house) { const sj = house.userData.shoji, lit = !!lanternLight.intensity; // gece şoji içeriden yanar, sisin arkasında kaybolmaz
+      if (sj.fog === lit) { sj.fog = !lit; sj.needsUpdate = true; } sj.color.set(lit ? 0x1a140e : 0xffffff); sj.emissiveIntensity = lit ? 1.4 : 0; }
     setFall(SKY.snowy ? "snow" : rainy ? "rain" : null);
     shadowAt = -1; dirty = true;
   }
@@ -459,9 +474,9 @@ export function mount(host, api) {
     const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, sstep(e)), y = lerp(A.y, B.y, sstep(e));
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
     const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
-    const dir = Math.sign(B.s - A.s) || 1, [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), yt = yp(vA, at(clamp(s + dir * 3, -3, PL)).setY(y))[0];
-    const w1 = sstep(e / .3), w2 = sstep((e - .7) / .3);
-    const yaw = yt + wrap(ya - yt) * (1 - w1) + wrap(yb - yt) * w2, pitch = pa * (1 - w1) + pb * w2;
+    // yol boyunca yürürken bakış hep dokunulan ağaçta kalır; yandaki kaidelere dönmez
+    const [ya, pa] = yp(camA, A.look), [yl, pl] = yp(vA, B.look), w1 = sstep(e / .25);
+    const yaw = yl + wrap(ya - yl) * (1 - w1), pitch = lerp(pa, pl, w1) * (1 - .5 * Math.sin(Math.PI * e));
     cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
     finishCam(Math.min(1, Math.min(e, 1 - e) * 4));
   }
@@ -470,6 +485,8 @@ export function mount(host, api) {
     if (fr.back > .001) { const k = 1 - m * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     if (bench && bt > .98 && shadowAt !== "b") { shadowAt = "b"; sunL.target.position.copy(bench.ped); sunL.position.copy(bench.ped).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
+    { const k = bench && bt > .5 ? -2 : Math.max(1, Math.round(pos)), L = k === -2 ? null : stops[k]?.lamp;
+      if (k !== lampAt) { lampAt = k; if (L) { stopLamp.position.copy(L).lerp(stops[k].ped, .35); stopLamp.position.y = 1.15; } else if (bench) stopLamp.position.copy(bench.ped).add(new THREE.Vector3(0, .9, 0)); } }
     const near = Math.round(pos); if (bt === 0 && near !== shadowAt && Math.abs(pos - near) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
       sunL.target.position.copy(c); sunL.position.copy(c).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
   }
@@ -591,7 +608,7 @@ export function mount(host, api) {
       lastX = e.clientX; lastXt = now; return; }
     if (!decided && Math.hypot(dx, dy) > 6) { decided = true; dragging = Math.abs(dx) > Math.abs(dy) * .8;
       if (dragging && (bt > 0 || btTo)) { dragging = false; backFromBench(); return; } // sehpadan kaydırınca girişe döner
-      if (dragging) { tw = null; jump = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; api.onMove?.(); kick(); } }
+      if (dragging) { tw = null; jump = null; spring = false; vel = 0; sp0 = pos; sx = e.clientX; lastStop = -1; moveStart(); kick(); } }
     if (!dragging) return; const w = el.clientWidth || 400; dragTo = clamp(sp0 - (e.clientX - sx) / (w * .7), -.2, stops.length - .8); // sola sürükle = ilerle
     const v = (e.clientX - lastX) / Math.max(1, now - lastXt); vx = vx * .5 + v * .5; lastX = e.clientX; lastXt = now; kick(); });
   const up = e => { if (e.pointerId !== pid) return; pid = null;
@@ -602,17 +619,25 @@ export function mount(host, api) {
         const w = el.clientWidth || 400, xr = (e.clientX - el.getBoundingClientRect().left) / w, k = bt > 0 || btTo ? null : pick(e);
         // önce ağaç: kenarda bir ağaç varsa ona gidilir; yoksa kenar bir durak ileri/geri götürür
         if (k == null && (xr < .14 || xr > .86)) { if (bt > 0 || btTo) backFromBench(); else stepBy(xr > .5 ? 1 : -1); return; }
-        if (bt > 0 || btTo) return; if (k === "b") { api.onMove?.(); btTo = 1; btw = null; kick(); return; }
-        if (k != null) { if (k === Math.round(target) && Math.abs(pos - target) < .03 && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { api.onMove?.(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); } } }
+        if (bt > 0 || btTo) return; if (k === "b") { moveStart(); btTo = 1; btw = null; kick(); return; }
+        if (k != null) { if (k === Math.round(target) && Math.abs(pos - target) < .03 && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); } } }
       return; }
     dragging = false; const w = el.clientWidth || 400, base = Math.round(sp0), d = dragTo - base;
     vel = clamp(-vx * 1000 / (w * .7), -8, 8); // parmağın hızı, durak/sn (sola = ileri)
     const proj = pos + vel * .32, dir = Math.sign(Math.abs(d) > .12 ? d : vel);
-    let k = Math.abs(d) > .12 || Math.abs(vel) > .9 ? dir * Math.max(1, Math.round(Math.abs(proj - base))) : 0;
-    target = clamp(base + k, 0, stops.length - 1); spring = true; tw = null; kick(); };
+    // bir durak: kısa ya da hızlı kaydırma. Birden fazla: ekranın yarısından uzun VE hızlı kaydırma (en fazla 3)
+    const swept = Math.abs(d) * .7; let n = Math.max(1, Math.round(Math.abs(proj - base)));
+    if (swept < .55 || Math.abs(vel) < 2.5) n = 1; else n = Math.min(n, swept > .8 ? 3 : 2);
+    let k = Math.abs(d) > .12 || Math.abs(vel) > .9 ? dir * n : 0;
+    target = clamp(base + k, 0, stops.length - 1);
+    // yay hedefi aşmasın: parmak hızı kalan yola göre sınırlanır
+    { const dist = target - pos; if (Math.sign(vel) === Math.sign(dist)) vel = Math.sign(vel) * Math.min(Math.abs(vel), 4.4 * Math.abs(dist)); }
+    spring = true; tw = null; kick(); };
+  // yola çıkarken kartlar için yapılan geri çekilme bırakılır: sonraki kaideye yakından varılır, kartlar gelince gerekirse uzaklaşır
+  function moveStart() { fr.toBack = 0; kick(); api.onMove?.(); }
   function stepBy(d) { const k = clamp(Math.round(target) + d, 0, stops.length - 1); if (k === Math.round(target) && Math.abs(pos - target) < .03) return;
-    api.onMove?.(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); }
-  function backFromBench() { if (!btTo && !bt) return; api.onMove?.(); btTo = 0; btw = null; kick(); }
+    moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); }
+  function backFromBench() { if (!btTo && !bt) return; moveStart(); btTo = 0; btw = null; kick(); }
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 
   /* Serbest alan: başlığın altı ile kartların üstü arası. Görüntü merkezi bu alanın ortasına, ağaç da alana sığacak kadar uzağa. */
@@ -639,13 +664,13 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
+    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; fr.toBack = 0; if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
       if (bt > 0 || btTo) { pendGo = clamp(i, 0, stops.length - 1); btTo = 0; btw = null; kick(); return; } lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
     setFront, hasBench: () => !!bench, pickAt: (x, y) => pick({ clientX: x, clientY: y }), probe(s, l, y = .6) { placeCam(); const v = at(s).addScaledVector(nrm(s), l); v.y = y; v.project(cam); const r = el.getBoundingClientRect(); return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height)]; }, inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
     render() { if (insp) return drawInspect(); placeCam(); renderer.render(scene, cam); },
     screenOf(k) { const st = k === stops.length ? bench : stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
-    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
+    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
     dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
   };
 }
