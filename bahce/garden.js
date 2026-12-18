@@ -201,14 +201,18 @@ export function mount(host, api) {
 
   /* yol: hafif S çizen bir taş basamak yolu */
   const pathPts = [[0, 5], [.5, 1.5], [1.9, -1.8], [3.3, -5], [3.4, -8.4], [2.1, -11.5], [.3, -14.3], [-.6, -17.6], [.3, -20.8], [2, -23.8], [3, -27], [2.2, -30.4], [.4, -33.4], [-1.2, -36.6], [-.6, -40]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-  const path = new THREE.CatmullRomCurve3(pathPts, false, "centripetal"); const PL = path.getLength();
+  const path = new THREE.CatmullRomCurve3(pathPts, false, "centripetal"); path.arcLengthDivisions = 2000; const PL = path.getLength();
   // yolun başından geriye uzatma: açılış kamerası girişin biraz gerisinde durabilsin
   const at = s => s < 0 ? path.getPointAt(0).addScaledVector(path.getTangentAt(0), s) : path.getPointAt(clamp(s / PL, 0, 1)), tan = s => path.getTangentAt(clamp(s / PL, 0, 1)), nrm = s => { const t = tan(s); return new THREE.Vector3(-t.z, 0, t.x); };
 
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  const keyL = new THREE.DirectionalLight(0xfff6ea, 1.2); keyL.layers.set(1); scene.add(keyL, keyL.target);
   // kaide fenerleri: hepsi tek çizimde; gece bulunduğun kaidenin feneri ağacı sarı ışıkla aydınlatır
   const lampWin = new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xffb45a, emissiveIntensity: 0, roughness: .9 });
-  const stopLamp = new THREE.PointLight(0xffb45a, 0, 4.5, 1.6); scene.add(stopLamp); let lampAt = -1;
+  const lampLights = Array.from({ length: 8 }, () => { const l = new THREE.PointLight(0xffb45a, 0, 4.5, 1.6); l.visible = false; l.layers.enable(1); scene.add(l); return l; });
+  let lampN = 0;
+  function placeLamps(list) { lampN = Math.min(list.length, lampLights.length); lampLights.forEach((l, i) => { if (i < lampN) l.position.copy(list[i]); }); applyLampLights(); }
+  function applyLampLights() { const on = lanternLight && lanternLight.intensity > 0; lampLights.forEach((l, i) => { l.visible = on && i < lampN; l.intensity = on ? 2.2 : 0; }); }
   let stops = [], pedestals = [], dyn = new THREE.Group(); world.add(dyn);
   const SP0 = 3.4, SPD = 3.3, PLAT = 1.45, CLAT = .25, CBACK = 1.5; // ilk kaide, kaideler arası, kaide ve kamera yanal uzaklığı, kameranın kaideden geride durduğu mesafe (m)
   const SKY = { sun: new THREE.Vector3(), el: .5, cloud: 0, night: false };
@@ -285,7 +289,12 @@ export function mount(host, api) {
   /* duraklar: 0 giriş, sonra her ağaç bir kaide, en sonda çelik sehpası */
   function buildStops(list) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
-    stops = []; pedestals = []; bench = null; lampAt = -1; const lampStone = [], lampGlass = [];
+    stops = []; pedestals = []; bench = null; const lampStone = [], lampGlass = [], lampPos = [];
+    const addLamp = (lamp, tw, a) => { const put = (g0, y) => { g0.rotateY(a); g0.translate(lamp.x, y, lamp.z); return g0; };
+      lampStone.push(put(new THREE.BoxGeometry(.24, .06, .24), .03), put(new THREE.CylinderGeometry(.05, .06, .17, 6), .145), put(new THREE.BoxGeometry(.2, .04, .2), .25),
+        put(new THREE.BoxGeometry(.16, .15, .16), .345), put(new THREE.ConeGeometry(.2, .13, 4).rotateY(Math.PI / 4), .485), put(new THREE.SphereGeometry(.03, 6, 4), .565));
+      lampGlass.push(put(new THREE.BoxGeometry(.172, .075, .172), .345));
+      lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); }; // ışık fenerin biraz üstünde, ağaca doğru
     const cut = list.find(x => x.kind === "c"); list = list.filter(x => x.kind !== "c");
     // kamera yolun ortasında yürür; her durakta yolun öbür yanına hafifçe çekilip kaideye döner
     // açılış: girişin 4,6 m gerisinden, ilk iki kaidenin ortasına bakan geniş bakış (dar dikey ekranda ikisi de görünsün)
@@ -333,18 +342,13 @@ export function mount(host, api) {
       const look = ped.clone(); look.y = top + .24;
       // alçak taş fener (oki-dōrō): kaidenin yol tarafında, kameraya yakın köşede; ağacın önünü kapatmaz
       const lamp = ped.clone().addScaledVector(tg, -.65).addScaledVector(n, -side * .45); lamp.y = 0;
-      { const a = R() * 3, put = (g0, y) => { g0.rotateY(a); g0.translate(lamp.x, y, lamp.z); return g0; };
-        lampStone.push(put(new THREE.BoxGeometry(.24, .06, .24), .03), put(new THREE.CylinderGeometry(.05, .06, .17, 6), .145), put(new THREE.BoxGeometry(.2, .04, .2), .25),
-          put(new THREE.BoxGeometry(.16, .15, .16), .345), put(new THREE.ConeGeometry(.2, .13, 4).rotateY(Math.PI / 4), .485), put(new THREE.SphereGeometry(.03, 6, 4), .565));
-        lampGlass.push(put(new THREE.BoxGeometry(.172, .075, .172), .345)); }
-      lamp.y = .42;
+      addLamp(lamp, ped, R() * 3); lamp.y = .42;
       // kayıtlı "ön": ağaç, kameraya kullanıcının seçtiği yüzüyle bakar
       if (bz && it.front != null) { const cp = at(s - CBACK).addScaledVector(nrm(s - CBACK), -side * CLAT), cy = Math.atan2(-(look.x - cp.x), -(look.z - cp.z)); bz.rotation.y = cy + Math.PI + it.front - g.rotation.y; }
       // çapraz bakış: kamera kaideye yandan değil, yolun gerisinden ~45° açıyla bakar; duraklar arası dönüş 180° yerine ~90° olur
       stops.push({ kind: it.kind, id: it.id, s: s - CBACK, lat: -side * CLAT, y: 1.45, look, ped, g, lamp, bz: it.kind === "c" ? null : bz });
       pedestals.push(g);
     });
-    if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin); a.castShadow = a.receiveShadow = true; dyn.add(a, b); }
     if (cut) { // aynı kaide kodu, ayrı durak
       const p = at(BS), n = nrm(BS), ped = p.clone().addScaledVector(n, BLAT), top = .62, g = new THREE.Group(); g.position.copy(ped); g.rotation.y = Math.atan2(n.x, n.z) + .12;
       const wood = M.wood, tb = new THREE.Mesh(new THREE.BoxGeometry(1.2, .05, .42), wood); tb.position.y = top; tb.castShadow = tb.receiveShadow = true; g.add(tb);
@@ -354,7 +358,12 @@ export function mount(host, api) {
       const rg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), M.rings); rg.rotation.x = -Math.PI / 2; rg.position.y = .003; g.add(rg); dyn.add(g);
       const look = ped.clone(); look.y = top + .1;
       bench = { kind: "c", id: cut.id, s: bCamS, lat: -.3, y: 1.4, look, ped, g, bz: null };
+      // tezgâhın feneri: kameraya yakın ucunda, yol tarafında (tezgâha düşen sarı ışığın kaynağı)
+      const bl = ped.clone().addScaledVector(tan(BS), -.95).addScaledVector(n, -.3); bl.y = 0; addLamp(bl, ped, .4);
+      lampPos.unshift(lampPos.pop()); // girişten görünen ilk fenerler önce ışık alsın
     }
+    if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin); a.castShadow = a.receiveShadow = true; dyn.add(a, b); }
+    placeLamps(lampPos);
     if (stops.length > 1) { const p1 = stops[1].ped, p2 = (stops[2] || stops[1]).ped, L = stops[0].look; L.set(p1.x * .6 + p2.x * .4, .6, p1.z * .6 + p2.z * .4); }
   }
 
@@ -425,7 +434,9 @@ export function mount(host, api) {
     stars.material.opacity = SKY.night ? 1 - SKY.cloud : 0; moon.material.opacity = SKY.night ? 1 - SKY.cloud * .8 : 0;
     moon.position.set(-60, 120, -180); moon.lookAt(0, 0, 0);
     renderer.toneMappingExposure = SKY.night ? 1.12 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud);
-    lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; stopLamp.intensity = lanternLight.intensity ? 2.2 : 0;
+    lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; applyLampLights();
+    // incelemede ağaca vuran ışık o anki ışığa uysun: gece fener sarısı, gündüz güneşin rengi
+    if (lanternLight.intensity) { keyL.color.set(0xffb45a); keyL.intensity = 1.1; } else { keyL.color.copy(sunL.color); keyL.intensity = .5 + .25 * sunL.intensity; }
     if (house) { const sj = house.userData.shoji, lit = !!lanternLight.intensity; // gece şoji içeriden yanar, sisin arkasında kaybolmaz
       if (sj.fog === lit) { sj.fog = !lit; sj.needsUpdate = true; } sj.color.set(lit ? 0x1a140e : 0xffffff); sj.emissiveIntensity = lit ? 1.4 : 0; }
     setFall(SKY.snowy ? "snow" : rainy ? "rain" : null);
@@ -440,6 +451,7 @@ export function mount(host, api) {
   const vA = new THREE.Vector3(), tmp = new THREE.Vector3(), mtx = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qF = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const qLook = (q, eye, tgt) => q.setFromRotationMatrix(mtx.lookAt(eye, tgt, UP));
   let shadowAt = -1;
+  const SPRING_W = 3.8; // bırakınca oturma yayı: düşük = daha sakin
   let bench = null, bt = 0, btTo = 0, btw = null, btDone = 0, pendGo = null;
   const poseOf = S => { const p = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y), dx = S.look.x - p.x, dz = S.look.z - p.z; return [p, Math.atan2(-dx, -dz), Math.atan2(S.look.y - p.y, Math.hypot(dx, dz))]; };
   function placeBench() {
@@ -452,17 +464,19 @@ export function mount(host, api) {
   function placeCam() {
     if (bench && bt > 0) return placeBench();
     if (jump) return placeJump();
-    const i = clamp(Math.floor(pos), 0, stops.length - 1), j = clamp(i + 1, 0, stops.length - 1), f = clamp(pos - i, 0, 1), e = f * f * (3 - 2 * f);
+    const i = clamp(Math.floor(pos), 0, stops.length - 1), j = clamp(i + 1, 0, stops.length - 1), f = clamp(pos - i, 0, 1), e = lerp(f, f * f * (3 - 2 * f), .5);
     const A = stops[i], B = stops[j]; if (!A) return;
-    const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
+    // konum hıza doğrudan bağlı (yavaşlama zaman eğrisinde); bakış ve yan kayma hafifçe yumuşatılır
+    const s = lerp(A.s, B.s, f), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
     // Bakış bir kaideden ötekine yavaşça döner. Kaideler yolun iki yanında olduğu için dönüş 180°'ye yaklaşır;
     // kısa yoldan dönmek ortada aniden ters yöne sıçratır. Bu yüzden dönüş her zaman yolun ilerisinden geçer
     // ve açı konuma bağlı tek bir sürekli değerdir: sürüklerken geri gelsen de sıçrama olmaz.
     const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
-    const [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), yf = yp(camA, at(Math.min(PL, (A.s + B.s) / 2 + 4)))[0];
-    const yaw = i === j ? ya : ya + (wrap(yf - ya) + wrap(yb - yf)) * e;
-    const pitch = lerp(pa, pb, e) * (1 - .7 * Math.sin(Math.PI * f));   // yolda göz hizasına kalkar, aşağı bakmaz
+    const [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), d = wrap(yb - ya);
+    // çapraz bakışta iki kaide arası ~90°: kısa yoldan döner (zaten yolun ilerisinden geçer). Çok geniş açıda yine ileriden dolaşır.
+    const yf = yp(camA, at(Math.min(PL, (A.s + B.s) / 2 + 4)))[0], yaw = i === j ? ya : Math.abs(d) < 2.4 ? ya + d * e : ya + (wrap(yf - ya) + wrap(yb - yf)) * e;
+    const pitch = lerp(pa, pb, e) * (1 - .35 * Math.sin(Math.PI * f));   // yolda hafifçe göz hizasına kalkar
     cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
     finishCam(Math.sin(Math.PI * f));
   }
@@ -485,37 +499,37 @@ export function mount(host, api) {
     if (fr.back > .001) { const k = 1 - m * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     if (bench && bt > .98 && shadowAt !== "b") { shadowAt = "b"; sunL.target.position.copy(bench.ped); sunL.position.copy(bench.ped).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
-    { const k = bench && bt > .5 ? -2 : Math.max(1, Math.round(pos)), L = k === -2 ? null : stops[k]?.lamp;
-      if (k !== lampAt) { lampAt = k; if (L) { stopLamp.position.copy(L).lerp(stops[k].ped, .35); stopLamp.position.y = 1.15; } else if (bench) stopLamp.position.copy(bench.ped).add(new THREE.Vector3(0, .9, 0)); } }
-    const near = Math.round(pos); if (bt === 0 && near !== shadowAt && Math.abs(pos - near) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
+    const near = Math.round(pos); if (bt === 0 && !jump && near !== shadowAt && Math.abs(pos - near) < .02 && Math.abs(pos - target) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
       sunL.target.position.copy(c); sunL.position.copy(c).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
   }
   function settle() { const n = Math.round(clamp(target, 0, stops.length - 1)); api.onStop?.(n); }
   let lastStop = -1;
   /* ---------- İnceleme: ağaca dokununca kaideden kalkıp kameranın önünde süzülür, döndürülür; arka plan bulanır ----------
      Arka plan bir kez yakalanır ve bulanıklaştırılır (kamera sabit durduğu için), sonra her karede yalnızca ağaç çizilir. */
-  const L1 = 1, keyL = new THREE.DirectionalLight(0xfff6ea, 1.2); keyL.layers.set(L1); scene.add(keyL, keyL.target);
+  const L1 = 1;
   sunL.layers.enable(L1); hemi.layers.enable(L1);
   const rtOpt = { type: THREE.HalfFloatType, depthBuffer: true };
-  let rtSharp = null, rtA = null, rtB = null;
+  let rtA = null, rtB = null;
   const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), qScene = new THREE.Scene(), qGeo = new THREE.PlaneGeometry(2, 2);
   const blurMat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, dir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: "uniform sampler2D t; uniform vec2 dir; varying vec2 vU; void main(){ vec4 c = texture2D(t, vU) * .227; c += (texture2D(t, vU + dir * 1.38) + texture2D(t, vU - dir * 1.38)) * .316; c += (texture2D(t, vU + dir * 3.23) + texture2D(t, vU - dir * 3.23)) * .07; gl_FragColor = c; }" });
-  const showMat = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, m: { value: 0 } }, depthTest: false, depthWrite: false,
+  const showMat = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, m: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-    fragmentShader: "uniform sampler2D a; uniform sampler2D b; uniform float m; varying vec2 vU; void main(){ vec4 c = mix(texture2D(a, vU), texture2D(b, vU) * vec4(.92,.93,.95,1.), m); gl_FragColor = c;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
+    fragmentShader: "uniform sampler2D a; uniform sampler2D b; uniform float m; varying vec2 vU; void main(){ vec4 c = mix(texture2D(a, vU), texture2D(b, vU) * vec4(.92,.93,.95,1.), m); gl_FragColor = c; }" }); // ekrandaki renkler: yeniden ton eşleme yok
   const quad = new THREE.Mesh(qGeo, blurMat); quad.frustumCulled = false; qScene.add(quad);
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); }
+  // Arka plan, ekrana çizilen karenin birebir kopyasından alınır: gökyüzü ve ışık incelemeye geçerken renk değiştirmez, yalnızca bulanır
+  let fbTex = null; const dbs = new THREE.Vector2();
   function captureBackground() {
-    const w = renderer.domElement.width, h = renderer.domElement.height;
-    if (!rtSharp || rtSharp.width !== w || rtSharp.height !== h) { [rtSharp, rtA, rtB].forEach(r => r && r.dispose());
-      rtSharp = new THREE.WebGLRenderTarget(w, h, rtOpt); rtA = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); rtB = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); }
-    placeCam(); cam.layers.set(0); renderer.setRenderTarget(rtSharp); renderer.render(scene, cam);
-    blurMat.uniforms.t.value = rtSharp.texture; blurMat.uniforms.dir.value.set(0, 0); pass(blurMat, rtA);
+    renderer.getDrawingBufferSize(dbs); const w = dbs.x, h = dbs.y;
+    if (!fbTex || fbTex.image.width !== w || fbTex.image.height !== h) { fbTex?.dispose(); [rtA, rtB].forEach(r => r && r.dispose());
+      fbTex = new THREE.FramebufferTexture(w, h); rtA = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); rtB = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); }
+    placeCam(); cam.layers.set(0); renderer.setRenderTarget(null); renderer.render(scene, cam); renderer.copyFramebufferToTexture(fbTex);
+    blurMat.uniforms.t.value = fbTex; blurMat.uniforms.dir.value.set(0, 0); pass(blurMat, rtA);
     for (const r of [1, 2, 3.5]) { blurMat.uniforms.t.value = rtA.texture; blurMat.uniforms.dir.value.set(r / rtA.width, 0); pass(blurMat, rtB);
       blurMat.uniforms.t.value = rtB.texture; blurMat.uniforms.dir.value.set(0, r / rtA.height); pass(blurMat, rtA); }
-    renderer.setRenderTarget(null); showMat.uniforms.a.value = rtSharp.texture; showMat.uniforms.b.value = rtA.texture;
+    renderer.setRenderTarget(null); showMat.uniforms.a.value = fbTex; showMat.uniforms.b.value = rtA.texture;
   }
   let insp = null; // { st, obj, home:{parent,pos,quat}, from:Matrix, t, dir, ry, rx, vy }
   const setLayer = (o, l) => o.traverse(x => x.layers.set(l));
@@ -564,17 +578,17 @@ export function mount(host, api) {
     if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (insp) { stepInspect(dt); if (insp) { drawInspect(); return; } dirty = true; }
-    if (bt !== btTo) { if (!btw || btw.to !== btTo) btw = { from: bt, to: btTo, t0: t, dur: reduce ? 1 : 1400 };
+    if (bt !== btTo) { if (!btw || btw.to !== btTo) btw = { from: bt, to: btTo, t0: t, dur: reduce ? 1 : 1800 };
       const u = clamp((t - btw.t0) / btw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; bt = u >= 1 ? btTo : btw.from + (btw.to - btw.from) * k; if (u >= 1) btw = null; dirty = true; }
     if (btDone !== btTo && Math.abs(bt - btTo) < .02) { btDone = btTo; if (btTo) api.onStop?.(stops.length); else if (pendGo != null) { const g = pendGo; pendGo = null; if (g !== 0) { target = g; lastStop = -1; } else api.onStop?.(0); } else api.onStop?.(0); }
     if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { pos += (dragTo - pos) * (1 - Math.exp(-dt * 30)); dirty = true; } }
     else if (pos !== target && spring) {
       // bırakınca parmağın hızıyla devam eder, yavaşlayarak hedefe oturur (sönümlü yay): hızlı fırlatınca hızlı, yavaşta yavaş
-      const w = reduce ? 30 : 4.4, a = w * w * (target - pos) - 2 * w * vel; vel += a * dt; pos += vel * dt;
+      const w = reduce ? 30 : SPRING_W, a = w * w * (target - pos) - 2 * w * vel; vel += a * dt; pos += vel * dt;
       if (Math.abs(target - pos) < .002 && Math.abs(vel) < .03) { pos = target; vel = 0; spring = false; } dirty = true; }
     else if (pos !== target) {
       // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
-      if (!tw || tw.to !== target) { tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1500 + 300 * (Math.abs(target - pos) - 1), 1000, 2600) };
+      if (!tw || tw.to !== target) { tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1900 + 450 * (Math.abs(target - pos) - 1), 1300, 3400) };
         jump = Math.abs(target - pos) > 1.01 && Math.abs(pos - Math.round(pos)) < .03 ? { a: pos, b: target } : null; }
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
@@ -619,31 +633,35 @@ export function mount(host, api) {
         const w = el.clientWidth || 400, xr = (e.clientX - el.getBoundingClientRect().left) / w, k = bt > 0 || btTo ? null : pick(e);
         // önce ağaç: kenarda bir ağaç varsa ona gidilir; yoksa kenar bir durak ileri/geri götürür
         if (k == null && (xr < .14 || xr > .86)) { if (bt > 0 || btTo) backFromBench(); else stepBy(xr > .5 ? 1 : -1); return; }
-        if (bt > 0 || btTo) return; if (k === "b") { moveStart(); btTo = 1; btw = null; kick(); return; }
-        if (k != null) { if (k === Math.round(target) && Math.abs(pos - target) < .03 && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); } } }
+        if (bt > 0 || btTo) return; if (k === "b") { moveStart(); btTo = 1; btw = null; aimFrame("b"); return; }
+        if (k != null) { if (k === Math.round(target) && Math.abs(pos - target) < .03 && stops[k].bz) enterInspect(stops[k]); else if (k !== Math.round(target)) { moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; aimFrame(k); } } }
       return; }
     dragging = false; const w = el.clientWidth || 400, base = Math.round(sp0), d = dragTo - base;
-    vel = clamp(-vx * 1000 / (w * .7), -8, 8); // parmağın hızı, durak/sn (sola = ileri)
+    vel = clamp(-vx * 1000 / (w * .7), -5, 5); // parmağın hızı, durak/sn (sola = ileri)
     const proj = pos + vel * .32, dir = Math.sign(Math.abs(d) > .12 ? d : vel);
     // bir durak: kısa ya da hızlı kaydırma. Birden fazla: ekranın yarısından uzun VE hızlı kaydırma (en fazla 3)
     const swept = Math.abs(d) * .7; let n = Math.max(1, Math.round(Math.abs(proj - base)));
     if (swept < .55 || Math.abs(vel) < 2.5) n = 1; else n = Math.min(n, swept > .8 ? 3 : 2);
     let k = Math.abs(d) > .12 || Math.abs(vel) > .9 ? dir * n : 0;
-    target = clamp(base + k, 0, stops.length - 1);
+    target = clamp(base + k, 0, stops.length - 1); aimFrame(target);
     // yay hedefi aşmasın: parmak hızı kalan yola göre sınırlanır
-    { const dist = target - pos; if (Math.sign(vel) === Math.sign(dist)) vel = Math.sign(vel) * Math.min(Math.abs(vel), 4.4 * Math.abs(dist)); }
+    { const dist = target - pos; if (Math.sign(vel) === Math.sign(dist)) vel = Math.sign(vel) * Math.min(Math.abs(vel), SPRING_W * Math.abs(dist)); }
     spring = true; tw = null; kick(); };
   // yola çıkarken kartlar için yapılan geri çekilme bırakılır: sonraki kaideye yakından varılır, kartlar gelince gerekirse uzaklaşır
-  function moveStart() { fr.toBack = 0; kick(); api.onMove?.(); }
+  function moveStart() { aimFrame(-1); api.onMove?.(); }
   function stepBy(d) { const k = clamp(Math.round(target) + d, 0, stops.length - 1); if (k === Math.round(target) && Math.abs(pos - target) < .03) return;
-    moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; kick(); }
-  function backFromBench() { if (!btTo && !bt) return; moveStart(); btTo = 0; btw = null; kick(); }
+    moveStart(); lastStop = -1; spring = false; tw = null; jump = null; target = k; aimFrame(k); }
+  function backFromBench() { if (!btTo && !bt) return; moveStart(); btTo = 0; btw = null; aimFrame(0); }
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 
   /* Serbest alan: başlığın altı ile kartların üstü arası. Görüntü merkezi bu alanın ortasına, ağaç da alana sığacak kadar uzağa. */
   const fr = { top: .15, bot: .7, off: .11, back: 0, toOff: .11, toBack: 0 };
-  function frameFor(top, bot) { const free = Math.max(.15, bot - top), mid = (top + bot) / 2;
-    fr.toOff = clamp(.5 - mid, -.1, .3); fr.toBack = clamp((.5 / free - 1) * 1.9, 0, 1.6); kick(); }
+  const frCache = {}; // durak -> o durağın kartlarına göre kadraj (bir kez görülünce)
+  const fit = (top, bot) => { const free = Math.max(.15, bot - top), mid = (top + bot) / 2; return { off: clamp(.5 - mid, -.1, .3), back: clamp((.5 / free - 1) * 1.9, 0, 1.6) }; };
+  function frameFor(top, bot) { fr.top = top; const f = fit(top, bot); fr.toOff = f.off; fr.toBack = f.back;
+    const key = bench && btTo ? "b" : Math.round(target); if (!dragging && Math.abs(pos - target) < .03 && bt === btTo) frCache[key] = f; kick(); }
+  // yola çıkarken: hedefin kadrajı biliniyorsa o, bilinmiyorsa kısa kart kadrajı (yakın). Kartlar gelince gerekirse uzaklaşır.
+  function aimFrame(key) { const f = frCache[key] || { off: fit(fr.top, .69).off, back: 0 }; fr.toOff = f.off; fr.toBack = f.back; kick(); }
   function applyOffset() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; cam.setViewOffset(w, h, 0, h * fr.off, w, h); cam.updateProjectionMatrix(); }
   function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
     applyOffset(); if (insp) { const o = insp.obj; setLayer(o, L1); captureBackground(); } dirty = true; kick(); }
@@ -664,7 +682,7 @@ export function mount(host, api) {
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
 
   return {
-    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; fr.toBack = 0; if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
+    setFrame(top, bot) { frameFor(top, bot); }, sync, go(i) { if (insp) return; aimFrame(bench && i >= stops.length ? "b" : clamp(i, 0, stops.length - 1)); if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
       if (bt > 0 || btTo) { pendGo = clamp(i, 0, stops.length - 1); btTo = 0; btw = null; kick(); return; } lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
     setFront, hasBench: () => !!bench, pickAt: (x, y) => pick({ clientX: x, clientY: y }), probe(s, l, y = .6) { placeCam(); const v = at(s).addScaledVector(nrm(s), l); v.y = y; v.project(cam); const r = el.getBoundingClientRect(); return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height)]; }, inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
