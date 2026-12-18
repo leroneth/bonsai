@@ -102,6 +102,9 @@ for stp in L["stops"]:
         for x_ in (-.52, .52):
             for z_ in (-.16, .16): cyl(f"REF_celik_ayak_{x_}_{z_}", .025, py, B(px + t[0] * x_ + n[0] * z_, py / 2, pz + t[1] * x_ + n[1] * z_), C_REF, M["ahsap"], seg=6)
         continue
+    # alçak taş fener (oki-dōrō): kaidenin yol tarafında, kameraya yakın köşede; gece bu durakta yanan ışık
+    fx, _, fz = stp["lamp"]; empty(f"fener_{nm}", B(fx, 0, fz), C_PTS, "CONE", .15)
+    box(f"REF_fener_{nm}", (.2, .2, .5), B(fx, .25, fz), C_REF, M["tas"])
     blk = box(f"REF_kaide_{nm}", (.46, .46, py - .06), B(px, (py - .06) / 2, pz), C_REF, M["tas"], .01); blk.rotation_euler[2] = yaw
     slab = box(f"REF_kaide_tabla_{nm}", (.6, .5, .06), B(px, py - .03, pz), C_REF, M["tas_koyu"], .008); slab.rotation_euler[2] = yaw
     # bonsai ölçeği: 30 x 21 cm saksı, yaklaşık 45 cm ağaç
@@ -163,15 +166,15 @@ sun = bpy.data.lights.new("onizleme_gunes", "SUN"); sun.energy = 3.5; so = bpy.d
 w = bpy.data.worlds.new("Dunya"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.62, .72, .84, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 # ---------- dosya içinde okunacak not ----------
-txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v7.md")
-txt.write(open("/home/claude/blend/KISITLAR_v7.md").read())
-sc["bahce_surum"] = "v7"
+txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v8.md")
+txt.write(open("/home/claude/blend/KISITLAR_v8.md").read())
+sc["bahce_surum"] = "v8"
 for a in bpy.data.screens:
     pass
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v7.blend", compress=True)
+bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v8.blend", compress=True)
 print("saved blend")
 
 # ayrıca GLB: noktalar ve referans (başka Blender sürümleri için yedek)
 for o in C_CAM.objects: o.hide_set(False)
-bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v7.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v8.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 print("saved glb")
