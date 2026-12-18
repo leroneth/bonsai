@@ -200,7 +200,7 @@ export function mount(host, api) {
   const world = new THREE.Group(); scene.add(world);
 
   /* yol: hafif S çizen bir taş basamak yolu */
-  const pathPts = [[0, 5], [.5, 1.5], [1.9, -1.8], [3.3, -5], [3.4, -8.4], [2.1, -11.5], [.3, -14.3], [-.6, -17.6], [.3, -20.8], [2, -23.8], [3, -27], [2.2, -30.4], [.4, -33.4]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  const pathPts = [[0, 5], [.5, 1.5], [1.9, -1.8], [3.3, -5], [3.4, -8.4], [2.1, -11.5], [.3, -14.3], [-.6, -17.6], [.3, -20.8], [2, -23.8], [3, -27], [2.2, -30.4], [.4, -33.4], [-1.2, -36.6], [-.6, -40]].map(([x, z]) => new THREE.Vector3(x, 0, z));
   const path = new THREE.CatmullRomCurve3(pathPts, false, "centripetal"); const PL = path.getLength();
   const at = s => path.getPointAt(clamp(s / PL, 0, 1)), tan = s => path.getTangentAt(clamp(s / PL, 0, 1)), nrm = s => { const t = tan(s); return new THREE.Vector3(-t.z, 0, t.x); };
 
