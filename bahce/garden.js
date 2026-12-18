@@ -460,7 +460,7 @@ export function mount(host, api) {
   let shadowAt = -1;
   const SPRING_W = 3.8; let rel = null; // bırakma eğrisi
   // Kameranın en yüksek hızı (m/sn; ~12 km/sa, hafif koşu). Duraklar arası mesafe farklı olduğu için hız metreyle sınırlanır.
-  const MAXMS = 5;
+  const MAXMS = 4.5;
   const segLen = p => { if (stops.length < 2) return 3; const i = clamp(Math.floor(p), 0, stops.length - 2); return Math.max(.5, stops[i + 1].cl - stops[i].cl); };
   let bench = null, bt = 0, btTo = 0, btw = null, btDone = 0, pendGo = null;
   const poseOf = S => { const p = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y), dx = S.look.x - p.x, dz = S.look.z - p.z; return [p, Math.atan2(-dx, -dz), Math.atan2(S.look.y - p.y, Math.hypot(dx, dz))]; };
@@ -482,7 +482,11 @@ export function mount(host, api) {
   }
   const camPos = (p, out) => camCurve ? camCurve.getPoint(clamp(p / (stops.length - 1), 0, 1), out) : out.copy(stops[0].P);
   const pathLen = (a, b) => { const L = p => { const i = clamp(Math.floor(p), 0, stops.length - 1), j = Math.min(i + 1, stops.length - 1); return lerp(stops[i].cl, stops[j].cl, p - i); }; return Math.abs(L(b) - L(a)); };
-  const turn = f => sm(clamp(f / .92, 0, 1)); // bakış, kamera durmadan hemen önce yerine oturur; uçlarda dönüş hızı sıfır
+  // Bakış konumla neredeyse doğrusal döner: yavaşlayıp hızlanma zaten zaman eğrisinde. İkinci kez yumuşatmak dönüşü
+  // ortadaki kısa ana sıkıştırıp sertleştiriyordu; burada yalnızca hafif bir yumuşatma kalır.
+  const turn = f => { f = clamp(f, 0, 1); return lerp(f, sm(f), .35); };
+  // Açısal hız sınırı (°/sn): geniş dönüşler daha uzun sürer
+  const MAXDEG = 75, angTo = q => cam.quaternion.angleTo(q) * 57.2958;
   function placeBench() {
     const e = bt; cam.position.copy(stops[0].P).lerp(bench.P, e); cam.quaternion.copy(stops[0].Q).slerp(bench.Q, sm(e));
     finishCam(Math.sin(Math.PI * e));
@@ -587,13 +591,13 @@ export function mount(host, api) {
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (insp) { stepInspect(dt); if (insp) { drawInspect(); return; } dirty = true; }
     if (bt !== btTo) { if (!btw || btw.to !== btTo) btw = { from: bt, to: btTo, t0: t, dur: reduce ? 1 : Math.max(1500, 1.5 * stops[0].P.distanceTo(bench.P) / MAXMS * 1000) };
-      const u = clamp((t - btw.t0) / btw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; bt = u >= 1 ? btTo : btw.from + (btw.to - btw.from) * k; if (u >= 1) btw = null; dirty = true; }
+      const u = clamp((t - btw.t0) / btw.dur, 0, 1), k = (1 - Math.cos(Math.PI * u)) / 2; bt = u >= 1 ? btTo : btw.from + (btw.to - btw.from) * k; if (u >= 1) btw = null; dirty = true; }
     if (btDone !== btTo && Math.abs(bt - btTo) < .02) { btDone = btTo; if (btTo) api.onStop?.(stops.length); else if (pendGo != null) { const g = pendGo; pendGo = null; if (g !== 0) { target = g; lastStop = -1; } else api.onStop?.(0); } else api.onStop?.(0); }
-    if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { const lim = reduce ? 9 : MAXMS * 1.4 * dt / segLen(pos); pos += clamp((dragTo - pos) * (1 - Math.exp(-dt * 30)), -lim, lim); dirty = true; } }
+    if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { const lim = reduce ? 9 : MAXMS * 1.4 * dt / segLen(pos); pos += clamp((dragTo - pos) * (1 - Math.exp(-dt * 11)), -lim, lim); dirty = true; } } // parmağı akarak izler
     else if (pos !== target && spring) {
       // Bırakınca: parmağın hızıyla başlar, hedefe yumuşacık süzülür. Beşinci dereceden eğri: varışta hız da ivme de sıfır,
       // yani fren hissi ve "oturma" yok. Süre mesafeden: en yüksek hız sınırı aşılmaz.
-      if (!rel || rel.p1 !== target) { const d = target - pos, Lm = pathLen(pos, target), T = reduce ? .2 : Math.max(.95, 1.875 * Lm / MAXMS);
+      if (!rel || rel.p1 !== target) { const d = target - pos, Lm = pathLen(pos, target), T = reduce ? .2 : Math.min(3.2, Math.max(1.2, 1.875 * Lm / MAXMS, 1.875 * angTo(stops[target].Q) / MAXDEG * (Math.abs(d) < 1.01 ? 1 : .8)));
         let v0 = Math.sign(vel) === Math.sign(d) ? vel : 0; v0 = Math.sign(v0) * Math.min(Math.abs(v0), MAXMS / segLen(pos), 1.4 * Math.abs(d) / T);
         rel = { t0: t, p0: pos, p1: target, v0, T }; jump = { a: pos, b: target, q0: cam.quaternion.clone() }; }
       const u = clamp((t - rel.t0) / (rel.T * 1000), 0, 1), u3 = u * u * u, u4 = u3 * u, u5 = u4 * u;
@@ -604,9 +608,9 @@ export function mount(host, api) {
       // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
       // süre: en yüksek hız sınırı aşılmasın (yavaş başlayıp biten geçişte tepe hız ortalamanın 1,5 katı); çok uzun yolda en fazla 4,5 sn
       if (!tw || tw.to !== target) { const L = pathLen(pos, target);
-        tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(Math.max(1500, 1.875 * L / MAXMS * 1000), 1200, 3800) };
+        tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(Math.max(1500, 1.57 * L / MAXMS * 1000, 1.57 * angTo(stops[target].Q) / MAXDEG * 1000), 1400, 3800) };
         jump = { a: pos, b: target, q0: cam.quaternion.clone() }; } // her geçiş o anki bakıştan başlar: araya dokunulsa da sıçramaz
-      const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = sm(u); // yavaş başlar, yavaş biter; uçlarda ivme de sıfır
+      const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = (1 - Math.cos(Math.PI * u)) / 2; // yumuşak sinüs: yavaş başlar, yavaş biter, tepe hız düşük
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
     if (!dragging && bt === 0 && btTo === 0 && lastStop !== target && Math.abs(pos - target) < .025 && Math.abs(vel) < .25 && Number.isInteger(target)) { lastStop = target; settle(); }
     if (SKY.storm) { /* fırtınada ara ara şimşek: kısa çift parlama */ if (!SKY.nf || t > SKY.nf + 400) SKY.nf = t + 3500 + Math.random() * 7000; const f = t > SKY.nf && t < SKY.nf + 90 || t > SKY.nf + 180 && t < SKY.nf + 260 ? 1 : 0;
