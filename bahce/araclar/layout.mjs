@@ -8,7 +8,7 @@ const out = { PL, curve: [], stops: [] };
 for (let s = 0; s <= PL; s += .25) { const p = at(s); out.curve.push([p.x, p.z]); }
 const back = path.getPointAt(0).addScaledVector(path.getTangentAt(0), -2.5);
 out.stops.push({ name: "00", cam: [back.x, 1.75, back.z], look: (p => [p.x, .7, p.z])(at(SP0 + 3.5)) });
-for (let i = 0; i <= N; i++) { const s = SP0 + i * SPD, side = i % 2 ? -1 : 1, p = at(s), n = nrm(s);
+for (let i = 0; i <= N; i++) { const s = SP0 + i * SPD, side = i % 2 ? 1 : -1, p = at(s), n = nrm(s);
   const ped = p.clone().addScaledVector(n, side * PLAT), cam = p.clone().addScaledVector(n, -side * CLAT);
   out.stops.push({ name: i < N ? String(i + 1).padStart(2, "0") : "bench", s, side, ped: [ped.x, i < N ? .76 : .62, ped.z], cam: [cam.x, 1.45, cam.z], tan: [tan(s).x, tan(s).z], nrm: [n.x, n.z] }); }
 console.log(JSON.stringify(out));

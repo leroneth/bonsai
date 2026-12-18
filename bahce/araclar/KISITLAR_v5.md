@@ -13,7 +13,7 @@ Hedef: uygulama açıldığında fotoğraf gerçekliğinde bir Japon bahçesi k�
 | Gökyüzü, güneş, bulut, yağmur, kar, gece | Ben, kodla |
 | Kamera, kaydırma, kartlar, veri, sıkıştırma | Ben |
 
-**Bu sürüm: v4 (18 Aralık 2026).** Yeni: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Kaideler yolun bir sağında bir solunda; açılış kamerası girişin 2,5 m gerisinde ve 1,75 m yükseklikte. Başlangıç dosyası: `bahce_baslangic_v4.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
+**Bu sürüm: v5 (18 Aralık 2026).** Yeni: kaideler aynalanıp ilk ağaç yolun soluna alındı (\`ped\_01\` solda, \`ped\_02\` sağda…). v4’ten: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Açılış kamerası girişin 2,5 m gerisinde ve 1,75 m yükseklikte. Başlangıç dosyası: `bahce_baslangic_v5.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
 
 ## Klasör yapısı
 
@@ -36,7 +36,7 @@ Birim metre, 1 Blender birimi = 1 m. Başlangıç dosyasındaki `yol_egrisi` uyg
 | Ölçü | Değer |
 | --- | --- |
 | Kaide sayısı | 10 ağaç kaidesi + 1 çelik sehpası; kullanılmayan kaide boş durur |
-| Kaidelerin yeri | sırayla yolun bir sağında bir solunda (\`ped\_01\` sağda), yol ortasından 1,45 m uzakta |
+| Kaidelerin yeri | sırayla yolun bir sağında bir solunda (\`ped\_01\` solda), yol ortasından 1,45 m uzakta |
 | Kaideler arası yol mesafesi | yaklaşık 3,3 m |
 | Kaide üst yüzeyi | 0,70–0,85 m yükseklik, en az 50 × 40 cm, düz ve yatay |
 | Çelik sehpası | üst yüzey 0,60–0,65 m, yaklaşık 120 × 42 cm |
