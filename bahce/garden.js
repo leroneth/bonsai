@@ -478,6 +478,9 @@ export function mount(host, api) {
     stops.forEach(S => { S.P = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y); ghost.position.copy(S.P); ghost.lookAt(S.look); S.Q = ghost.quaternion.clone(); });
     if (bench) { bench.P = at(bench.s).addScaledVector(nrm(bench.s), bench.lat).setY(bench.y); ghost.position.copy(bench.P); ghost.lookAt(bench.look); bench.Q = ghost.quaternion.clone(); }
     camCurve = stops.length > 1 ? new THREE.CatmullRomCurve3(stops.map(S => S.P), false, "centripetal") : null;
+    // Girişten 1. ağaca: diğer geçişler gibi kamera önce yolun derinliğine bakarak ilerlesin, ağaca sonra dönsün.
+    // Bakış için ara kontrol açısı: yolun ortasından 1. ağacın ilerisindeki yola bakış.
+    if (stops.length > 1) { const m = camCurve.getPoint(.5 / (stops.length - 1)); ghost.position.copy(m); ghost.lookAt(at(stops[1].s + 7).setY(1.15)); stops[0].Qm = ghost.quaternion.clone(); }
     let c = 0; stops.forEach((S, k) => { if (k) c += S.P.distanceTo(stops[k - 1].P); S.cl = c; }); // duraklar arası yol uzunluğu (hız sınırı için)
   }
   const camPos = (p, out) => camCurve ? camCurve.getPoint(clamp(p / (stops.length - 1), 0, 1), out) : out.copy(stops[0].P);
@@ -491,15 +494,21 @@ export function mount(host, api) {
     const e = bt; cam.position.copy(stops[0].P).lerp(bench.P, e); cam.quaternion.copy(stops[0].Q).slerp(bench.Q, sm(e));
     finishCam(Math.sin(Math.PI * e));
   }
-  let handoff = null;
+  let handoff = null; const qT = new THREE.Quaternion();
   let jump = null; // { a, b, q0 }: bakış o anki açıdan doğrudan hedefin açısına döner, aradaki ağaçlara bakmaz
   function placeCam() {
     if (!stops.length) return;
     if (bench && bt > 0) return placeBench();
     camPos(pos, cam.position);
-    if (jump) { const e = clamp((pos - jump.a) / (jump.b - jump.a), 0, 1); cam.quaternion.copy(jump.q0).slerp(stops[jump.b].Q, turn(e)); finishCam(Math.min(1, Math.min(e, 1 - e) * 4)); return; }
+    if (jump) { const e = clamp((pos - jump.a) / (jump.b - jump.a), 0, 1), w = turn(e), QB = stops[jump.b].Q, Qm = stops[0].Qm;
+      // giriş ile 1. ağaç arasında (iki yönde de) bakış yolun derinliğinden geçer
+      if (Qm && ((jump.b === 1 && jump.a < 1) || (jump.b === 0 && jump.a <= 1))) { qT.copy(jump.q0).slerp(Qm, w); cam.quaternion.copy(Qm).slerp(QB, w); cam.quaternion.slerpQuaternions(qT, cam.quaternion.clone(), w); }
+      else cam.quaternion.copy(jump.q0).slerp(QB, w);
+      finishCam(Math.min(1, Math.min(e, 1 - e) * 4)); return; }
     const i = clamp(Math.floor(pos), 0, stops.length - 1), j = Math.min(i + 1, stops.length - 1), f = clamp(pos - i, 0, 1);
-    cam.quaternion.copy(stops[i].Q).slerp(stops[j].Q, i === j ? 0 : turn(f));
+    if (i === 0 && j === 1 && stops[0].Qm) { // ikinci dereceden küresel eğri: ara açıya yaklaşır ama durmadan geçer
+      const w = turn(f); qT.copy(stops[0].Q).slerp(stops[0].Qm, w); cam.quaternion.copy(stops[0].Qm).slerp(stops[1].Q, w); cam.quaternion.slerpQuaternions(qT, cam.quaternion.clone(), w);
+    } else cam.quaternion.copy(stops[i].Q).slerp(stops[j].Q, i === j ? 0 : turn(f));
     // bir geçişin ortasında sürüklemeye başlanırsa bakış o anki açıdan yumuşakça devralınır
     if (handoff) { const w = sstep((performance.now() - handoff.t0) / 350); if (w >= 1) handoff = null; else cam.quaternion.slerpQuaternions(handoff.q, cam.quaternion.clone(), w); }
     finishCam(i === j ? 0 : Math.sin(Math.PI * f));
