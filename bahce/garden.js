@@ -214,7 +214,7 @@ export function mount(host, api) {
   function placeLamps(list) { lampN = Math.min(list.length, lampLights.length); lampLights.forEach((l, i) => { if (i < lampN) l.position.copy(list[i]); }); applyLampLights(); }
   function applyLampLights() { const on = lanternLight && lanternLight.intensity > 0; lampLights.forEach((l, i) => { l.visible = on && i < lampN; l.intensity = on ? 2.2 : 0; }); }
   let stops = [], pedestals = [], dyn = new THREE.Group(); world.add(dyn);
-  const SP0 = 3.4, SPD = 3.3, PLAT = 1.45, CLAT = .25, CBACK = 1.5; // ilk kaide, kaideler arası, kaide ve kamera yanal uzaklığı, kameranın kaideden geride durduğu mesafe (m)
+  const SP0 = 3.4, SPD = 3.3, PLAT = 1.3, CLAT = .1, CBACK = 2.4; // ilk kaide, kaideler arası, kaide ve kamera yanal uzaklığı, kameranın kaideden geride durduğu mesafe (m)
   const SKY = { sun: new THREE.Vector3(), el: .5, cloud: 0, night: false };
 
   /* zemin ve sabit bahçe */
@@ -341,7 +341,8 @@ export function mount(host, api) {
         const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); }
       const look = ped.clone(); look.y = top + .24;
       // alçak taş fener (oki-dōrō): kaidenin yol tarafında, kameraya yakın köşede; ağacın önünü kapatmaz
-      const lamp = ped.clone().addScaledVector(tg, -.65).addScaledVector(n, -side * .45); lamp.y = 0;
+      // fener kaidenin dış yanında, kameraya yakın köşede: görüş çizgisinin dışında kalır, ağacı yandan aydınlatır
+      const lamp = ped.clone().addScaledVector(tg, -.2).addScaledVector(n, side * .55); lamp.y = 0;
       addLamp(lamp, ped, R() * 3); lamp.y = .42;
       // kayıtlı "ön": ağaç, kameraya kullanıcının seçtiği yüzüyle bakar
       if (bz && it.front != null) { const cp = at(s - CBACK).addScaledVector(nrm(s - CBACK), -side * CLAT), cy = Math.atan2(-(look.x - cp.x), -(look.z - cp.z)); bz.rotation.y = cy + Math.PI + it.front - g.rotation.y; }
@@ -475,7 +476,8 @@ export function mount(host, api) {
   const ghost = new THREE.PerspectiveCamera();
   let camCurve = null;
   function buildCamPath() {
-    stops.forEach(S => { S.P = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y); ghost.position.copy(S.P); ghost.lookAt(S.look); S.Q = ghost.quaternion.clone(); });
+    // nişan ağacın biraz ilerisine: ağaç kadrajda hafif yana, önündeki yol görünür; iki yandaki ağaçlar arası dönüş azalır
+    stops.forEach((S, k) => { S.P = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y); ghost.position.copy(S.P); ghost.lookAt(k ? S.look.clone().addScaledVector(tan(S.s + CBACK), .3) : S.look); S.Q = ghost.quaternion.clone(); });
     if (bench) { bench.P = at(bench.s).addScaledVector(nrm(bench.s), bench.lat).setY(bench.y); ghost.position.copy(bench.P); ghost.lookAt(bench.look); bench.Q = ghost.quaternion.clone(); }
     camCurve = stops.length > 1 ? new THREE.CatmullRomCurve3(stops.map(S => S.P), false, "centripetal") : null;
     let c = 0; stops.forEach((S, k) => { if (k) c += S.P.distanceTo(stops[k - 1].P); S.cl = c; }); // duraklar arası yol uzunluğu (hız sınırı için)

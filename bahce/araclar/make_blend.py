@@ -167,15 +167,15 @@ sun = bpy.data.lights.new("onizleme_gunes", "SUN"); sun.energy = 3.5; so = bpy.d
 w = bpy.data.worlds.new("Dunya"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.62, .72, .84, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 # ---------- dosya içinde okunacak not ----------
-txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v9.md")
-txt.write(open("/home/claude/blend/KISITLAR_v9.md").read())
-sc["bahce_surum"] = "v9"
+txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v10.md")
+txt.write(open("/home/claude/blend/KISITLAR_v10.md").read())
+sc["bahce_surum"] = "v10"
 for a in bpy.data.screens:
     pass
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v9.blend", compress=True)
+bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v10.blend", compress=True)
 print("saved blend")
 
 # ayrıca GLB: noktalar ve referans (başka Blender sürümleri için yedek)
 for o in C_CAM.objects: o.hide_set(False)
-bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v9.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v10.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 print("saved glb")
