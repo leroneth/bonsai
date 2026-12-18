@@ -258,12 +258,12 @@ export function mount(host, api) {
     // açılış: girişin 2,5 m gerisinden yolun iki yanını ve ilk kaideleri gören geniş bakış
     stops.push({ kind: "in", s: -2.5, lat: 0, y: 1.75, look: at(SP0 + 3.5).setY(.7) });
     // önce bütün kamera noktaları: arka plan ağaçları hiçbir kameranın dibine düşmesin
-    const camAt = i => { const s = SP0 + i * SPD, side = 1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
+    const camAt = i => { const s = SP0 + i * SPD, side = i % 2 ? -1 : 1; return at(s).addScaledVector(nrm(s), -side * CLAT); };
     const cams = list.map((_, i) => camAt(i)).concat([at(0)]);
     const clear = q => cams.every(c => Math.hypot(c.x - q.x, c.z - q.z) > 2.2);
     list.forEach((it, i) => {
-      // bütün kaideler yolun aynı (sağ) yanında: kamera kaideden kaideye yan yan kayar, hiç arkasını dönmez
-      const s = SP0 + i * SPD, side = 1, p = at(s), n = nrm(s), tg = tan(s);
+      // kaideler yolun bir sağında bir solunda
+      const s = SP0 + i * SPD, side = i % 2 ? -1 : 1, p = at(s), n = nrm(s), tg = tan(s);
       const ped = p.clone().addScaledVector(n, side * PLAT);
       const top = it.kind === "c" ? .62 : .76;
       // kaide: kaba yontulmuş taş blok, üstünde ince taş tabla
@@ -383,8 +383,16 @@ export function mount(host, api) {
     const A = stops[i], B = stops[j]; if (!A) return;
     const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
-    // bakış doğrudan bir kaideden ötekine kayar
-    qLook(qA, vA, A.look); qLook(qB, vA, B.look); qA.slerp(qB, e); cam.quaternion.copy(qA);
+    // Bakış bir kaideden ötekine yavaşça döner. Kaideler yolun iki yanında olduğu için dönüş 180°'ye yaklaşır;
+    // kısa yoldan dönmek ortada aniden ters yöne sıçratır. Bu yüzden dönüş her zaman yolun ilerisinden geçer
+    // ve açı konuma bağlı tek bir sürekli değerdir: sürüklerken geri gelsen de sıçrama olmaz.
+    const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
+    const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
+    const [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), yf = yp(camA, at(Math.min(PL, (A.s + B.s) / 2 + 4)))[0];
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const yaw = i === j ? ya : ya + (wrap(yf - ya) + wrap(yb - yf)) * e;
+    const pitch = lerp(pa, pb, e) * (1 - .7 * Math.sin(Math.PI * f));   // yolda göz hizasına kalkar, aşağı bakmaz
+    cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     const near = Math.round(pos); if (near !== shadowAt && Math.abs(pos - near) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
       sunL.target.position.copy(c); sunL.position.copy(c).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
@@ -402,7 +410,7 @@ export function mount(host, api) {
     if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { pos += (dragTo - pos) * (1 - Math.exp(-dt * 22)); dirty = true; } }
     else if (pos !== target) {
       // sabit süreli, yavaş başlayıp yavaş biten geçiş: ani sıçrama hissi olmasın
-      if (!tw || tw.to !== target) tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1100 + 350 * (Math.abs(target - pos) - 1), 700, 1800) };
+      if (!tw || tw.to !== target) tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1700 + 500 * (Math.abs(target - pos) - 1), 1000, 2800) };
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) tw = null; dirty = true; }
     if (!dragging && pos === target && lastStop !== pos) { lastStop = pos; settle(); }
@@ -449,7 +457,7 @@ export function mount(host, api) {
     sync, go(i) { lastStop = -1; target = clamp(i, 0, stops.length - 1); kick(); }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running) return; running = true; dirty = true; resize(); kick(); },
     render() { placeCam(); renderer.render(scene, cam); },
-    info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging, looping }),
+    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), dbg: () => ({ pos, target, dragTo, vx, dragging, looping }),
     dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
   };
 }
