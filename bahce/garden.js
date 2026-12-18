@@ -457,7 +457,7 @@ export function mount(host, api) {
   const vA = new THREE.Vector3(), tmp = new THREE.Vector3(), mtx = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qF = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const qLook = (q, eye, tgt) => q.setFromRotationMatrix(mtx.lookAt(eye, tgt, UP));
   let shadowAt = -1;
-  const SPRING_W = 3.8; // bırakınca oturma yayı: düşük = daha sakin
+  const SPRING_W = 3.8; let rel = null; // bırakma eğrisi
   // Kameranın en yüksek hızı (m/sn; ~12 km/sa, hafif koşu). Duraklar arası mesafe farklı olduğu için hız metreyle sınırlanır.
   const MAXMS = 3.5;
   const segLen = p => { if (stops.length < 2) return 3; const i = clamp(Math.floor(p), 0, stops.length - 2); return Math.max(.5, Math.abs(stops[i + 1].s - stops[i].s)); };
@@ -591,10 +591,15 @@ export function mount(host, api) {
     if (btDone !== btTo && Math.abs(bt - btTo) < .02) { btDone = btTo; if (btTo) api.onStop?.(stops.length); else if (pendGo != null) { const g = pendGo; pendGo = null; if (g !== 0) { target = g; lastStop = -1; } else api.onStop?.(0); } else api.onStop?.(0); }
     if (dragging) { if (Math.abs(dragTo - pos) > 1e-4) { const lim = reduce ? 9 : MAXMS * 1.4 * dt / segLen(pos); pos += clamp((dragTo - pos) * (1 - Math.exp(-dt * 30)), -lim, lim); dirty = true; } }
     else if (pos !== target && spring) {
-      // bırakınca parmağın hızıyla devam eder, yavaşlayarak hedefe oturur (sönümlü yay): hızlı fırlatınca hızlı, yavaşta yavaş
-      const w = reduce ? 30 : SPRING_W, a = w * w * (target - pos) - 2 * w * vel; vel += a * dt;
-      if (!reduce) { const vm = MAXMS / segLen(pos); vel = clamp(vel, -vm, vm); } pos += vel * dt;
-      if (Math.abs(target - pos) < .002 && Math.abs(vel) < .03) { pos = target; vel = 0; spring = false; } dirty = true; }
+      // Bırakınca: parmağın hızıyla başlar, hedefe yumuşacık süzülür. Beşinci dereceden eğri: varışta hız da ivme de sıfır,
+      // yani fren hissi ve "oturma" yok. Süre mesafeden: en yüksek hız sınırı aşılmaz.
+      if (!rel || rel.p1 !== target) { const d = target - pos, Lm = Math.abs(d) * segLen(pos), T = reduce ? .2 : Math.max(1.25, 1.875 * Lm / MAXMS * 1.15);
+        let v0 = Math.sign(vel) === Math.sign(d) ? vel : 0; v0 = Math.sign(v0) * Math.min(Math.abs(v0), MAXMS / segLen(pos), 1.4 * Math.abs(d) / T);
+        rel = { t0: t, p0: pos, p1: target, v0, T }; }
+      const u = clamp((t - rel.t0) / (rel.T * 1000), 0, 1), u3 = u * u * u, u4 = u3 * u, u5 = u4 * u;
+      const h0 = 1 - 10 * u3 + 15 * u4 - 6 * u5, h1 = u - 6 * u3 + 8 * u4 - 3 * u5, h5 = 10 * u3 - 15 * u4 + 6 * u5;
+      pos = u >= 1 ? target : h0 * rel.p0 + h1 * rel.T * rel.v0 + h5 * rel.p1; vel = 0;
+      if (u >= 1) { pos = target; spring = false; rel = null; } dirty = true; }
     else if (pos !== target) {
       // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
       // süre: en yüksek hız sınırı aşılmasın (yavaş başlayıp biten geçişte tepe hız ortalamanın 1,5 katı); çok uzun yolda en fazla 4,5 sn
@@ -659,7 +664,7 @@ export function mount(host, api) {
     target = clamp(base + k, 0, stops.length - 1); aimFrame(target);
     // yay hedefi aşmasın: parmak hızı kalan yola göre sınırlanır
     { const dist = target - pos; if (Math.sign(vel) === Math.sign(dist)) vel = Math.sign(vel) * Math.min(Math.abs(vel), SPRING_W * Math.abs(dist)); }
-    spring = true; tw = null; kick(); };
+    rel = null; spring = true; tw = null; kick(); };
   // yola çıkarken kartlar için yapılan geri çekilme bırakılır: sonraki kaideye yakından varılır, kartlar gelince gerekirse uzaklaşır
   // kadraj yalnızca hedef belli olunca (bırakınca ya da dokununca) değişir; sürüklemeye başlarken kamera ileri-geri oynamaz
   function moveStart() { kick(); api.onMove?.(); }
