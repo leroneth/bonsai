@@ -16,10 +16,10 @@ def coll(name, parent=None, color=None):
     c = bpy.data.collections.new(name); (parent or sc.collection).children.link(c)
     if color: c.color_tag = color
     return c
-C_PTS = coll("NOKTALAR (dışa aktar, adlarını değiştirme)", color="COLOR_01")
-C_ENV = coll("BAHCE (senin modellerin buraya)", color="COLOR_04")
-C_REF = coll("REFERANS blockout (değiştir ya da sil)", color="COLOR_02")
-C_CAM = coll("ONIZLEME kameraları (dışa aktarma)", color="COLOR_05")
+C_PTS = coll("NOKTALAR", color="COLOR_01")
+C_ENV = coll("BAHCE", color="COLOR_04")
+C_REF = coll("REFERANS", color="COLOR_02")
+C_CAM = coll("ONIZLEME", color="COLOR_05")
 
 def mat(name, rgb, rough=.9, alpha=1.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -54,6 +54,13 @@ cu = bpy.data.curves.new("yol_egrisi", "CURVE"); cu.dimensions = "3D"; sp = cu.s
 sp.points.add(len(pts) - 1)
 for i, (x, z) in enumerate(pts): sp.points[i].co = (*B(x, 0.01, z), 1)
 yol = bpy.data.objects.new("yol_egrisi", cu); C_REF.objects.link(yol)
+
+# kamera yolu: kameranın duraklar arasında geçtiği çizgi (0,8 m çevresi boş kalmalı)
+cu2 = bpy.data.curves.new("REF_kamera_yolu", "CURVE"); cu2.dimensions = "3D"; sp2 = cu2.splines.new("NURBS"); cp = [s["cam"] for s in L["stops"]]
+sp2.points.add(len(cp) - 1)
+for i, c in enumerate(cp): sp2.points[i].co = (*B(*c), 1)
+sp2.use_endpoint_u = True; sp2.order_u = 3
+ky = bpy.data.objects.new("REF_kamera_yolu", cu2); C_REF.objects.link(ky); ky.data.materials.append(mat("REF_kamera_yolu", (.9, .3, .2)))
 
 # ---------- zemin, basamak taşları ----------
 bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 18, 0)); g = bpy.context.active_object; g.name = "REF_zemin_cakil"
@@ -115,7 +122,7 @@ for side in (-1, 1):
     me = bpy.data.meshes.new(f"REF_cit_{side}"); me.from_pydata(vs, [], fs); obj(f"REF_cit_{'sag' if side > 0 else 'sol'}", me, C_REF, M["bambu"])
 
 # insan ölçeği (1,75 m) girişte
-cyl("REF_insan_175cm", .22, 1.75, B(.9, .875, 5.6), C_REF, M["insan"], 12)
+cyl("REF_insan_175cm", .22, 1.75, B(-1.6, .875, 3.5), C_REF, M["insan"], 12)
 
 # ---------- önizleme kameraları: uygulamanın gördüğünü gösterir ----------
 markers = sc.timeline_markers
@@ -134,29 +141,15 @@ sun = bpy.data.lights.new("onizleme_gunes", "SUN"); sun.energy = 3.5; so = bpy.d
 w = bpy.data.worlds.new("Dunya"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.62, .72, .84, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 # ---------- dosya içinde okunacak not ----------
-txt = bpy.data.texts.new("OKU_BENI")
-txt.write("""3D BAHCE - BASLANGIC DOSYASI
-Birimler metre. Yol +Y yonune ilerler. Uygulama bu dosyadaki noktalari okur.
-
-KOLEKSIYONLAR
-- NOKTALAR: ped_01..ped_10 (kaidenin ust yuzeyinin ortasi), cam_00..cam_10 (goz noktasi),
-  look_00 (giristeki bakis), bench + cam_bench (celik sehpasi), light_01 (fener isigi).
-  Adlarini degistirme. Yerlerini istedigin gibi tasiyabilirsin; uygulama yeni yerlere uyar.
-- BAHCE: kendi modellerin buraya.
-- REFERANS: kaba yer tutucular ve yol_egrisi. Olcu ve yer icin; istersen sil.
-- ONIZLEME: her durak icin uygulamanin gordugu kamera (dikey 56 derece, iPhone orani).
-  Zaman cizelgesinde 1..12. kareler duraklara bagli: oklarla gezince kamera degisir.
-
-DISA AKTARIRKEN
-NOKTALAR + BAHCE koleksiyonlarini goster, REFERANS ve ONIZLEME'yi gizle,
-glTF Binary (.glb), Limit to: Visible Objects, +Y Up, Apply Modifiers.
-""")
+txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v2.md")
+txt.write(open("/home/claude/blend/KISITLAR_v2.md").read())
+sc["bahce_surum"] = "v2"
 for a in bpy.data.screens:
     pass
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic.blend", compress=True)
+bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v2.blend", compress=True)
 print("saved blend")
 
 # ayrıca GLB: noktalar ve referans (başka Blender sürümleri için yedek)
 for o in C_CAM.objects: o.hide_set(False)
-bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v2.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 print("saved glb")

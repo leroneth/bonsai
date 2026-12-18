@@ -6,8 +6,9 @@ const at = s => path.getPointAt(cl(s / PL, 0, 1)), tan = s => path.getTangentAt(
 const SP0 = 3.4, SPD = 3.3, PLAT = 1.45, CLAT = .4, N = 10;
 const out = { PL, curve: [], stops: [] };
 for (let s = 0; s <= PL; s += .25) { const p = at(s); out.curve.push([p.x, p.z]); }
-out.stops.push({ name: "00", cam: [at(0).x, 1.6, at(0).z], look: (p => [p.x, 1.1, p.z])(at(5)) });
-for (let i = 0; i <= N; i++) { const s = SP0 + i * SPD, side = i % 2 ? -1 : 1, p = at(s), n = nrm(s);
+const back = path.getPointAt(0).addScaledVector(path.getTangentAt(0), -2.5);
+out.stops.push({ name: "00", cam: [back.x, 1.75, back.z], look: (p => [p.x, .7, p.z])(at(SP0 + 3.5)) });
+for (let i = 0; i <= N; i++) { const s = SP0 + i * SPD, side = 1, p = at(s), n = nrm(s);
   const ped = p.clone().addScaledVector(n, side * PLAT), cam = p.clone().addScaledVector(n, -side * CLAT);
   out.stops.push({ name: i < N ? String(i + 1).padStart(2, "0") : "bench", s, side, ped: [ped.x, i < N ? .76 : .62, ped.z], cam: [cam.x, 1.45, cam.z], tan: [tan(s).x, tan(s).z], nrm: [n.x, n.z] }); }
 console.log(JSON.stringify(out));
