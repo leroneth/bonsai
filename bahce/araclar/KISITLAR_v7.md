@@ -13,7 +13,7 @@ Hedef: uygulama açıldığında fotoğraf gerçekliğinde bir Japon bahçesi k�
 | Gökyüzü, güneş, bulut, yağmur, kar, gece | Ben, kodla |
 | Kamera, kaydırma, kartlar, veri, sıkıştırma | Ben |
 
-**Bu sürüm: v6 (18 Aralık 2026).** Yeni: kamera kaideye artık çaprazdan bakıyor; her \`cam\_XX\` kaidesinden yol boyunca 1,5 m geride. Açılış kamerası girişin 4,6 m gerisine ve 1,9 m yüksekliğe alındı, ilk iki kaidenin arasına bakıyor. Bir ağaca dokununca kamera yol boyunca doğrudan o kaideye yürür, aradaki kaidelere dönmez. v5’ten: ilk ağaç yolun solunda (\`ped\_01\` solda, \`ped\_02\` sağda…). v4’ten: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Başlangıç dosyası: `bahce_baslangic_v6.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
+**Bu sürüm: v7 (18 Aralık 2026).** Yeni: çelik tezgâhı yolun sonundan girişe, sağdaki boşluğa taşındı (yalnızca açılıştan dokunarak gidilir); yolun sonunda sisin içinde bir ev var (\`ev\` noktası); yolun son 11 m’sinde bambu korusu yok. v6’dan: kamera kaideye çaprazdan bakıyor; her \`cam\_XX\` kaidesinden yol boyunca 1,5 m geride. Açılış kamerası girişin 4,6 m gerisine ve 1,9 m yüksekliğe alındı, ilk iki kaidenin arasına bakıyor. Bir ağaca dokununca kamera yol boyunca doğrudan o kaideye yürür, aradaki kaidelere dönmez. v5’ten: ilk ağaç yolun solunda (\`ped\_01\` solda, \`ped\_02\` sağda…). v4’ten: kartlar uzun olduğunda kamera ağacı üstteki boşluğa sığdırmak için baktığı yönden 1,6 m’ye kadar geri çekilir; bu yüzden her kamera noktasının arkası da açık kalmalı (\`REF\_kamera\_geri\_XX\` noktaları). Başlangıç dosyası: `bahce_baslangic_v7.blend`. Her değişiklikte yeni dosya ve bu belgenin güncel hali birlikte gelir; dosya adındaki sürüm numarası artar.
 
 ## Klasör yapısı
 
@@ -39,11 +39,11 @@ Birim metre, 1 Blender birimi = 1 m. Başlangıç dosyasındaki `yol_egrisi` uyg
 | Kaidelerin yeri | sırayla yolun bir sağında bir solunda (\`ped\_01\` solda), yol ortasından 1,45 m uzakta |
 | Kaideler arası yol mesafesi | yaklaşık 3,3 m |
 | Kaide üst yüzeyi | 0,70–0,85 m yükseklik, en az 50 × 40 cm, düz ve yatay |
-| Çelik sehpası | üst yüzey 0,60–0,65 m, yaklaşık 120 × 42 cm |
+| Çelik sehpası | üst yüzey 0,60–0,65 m, yaklaşık 120 × 42 cm; yolun sırasında değil, girişte sağda (yolun başından 3 m, yol ortasından 1,3 m), açılış görüntüsünün sağındaki boşlukta |
 | Kamera | kaideden yol boyunca 1,5 m geride ve yolun öbür yanına 0,25 m çekilmiş; kaideye yaklaşık 45° çaprazdan bakar. 1,45 m göz yüksekliği, kaideye yatayda yaklaşık 2,3 m. Duraklar arasında yolun ilerisine bakarak döner |
 | Açılış kamerası | girişin 4,6 m gerisinde, 1,9 m yükseklikte; ilk iki kaidenin arasına bakar (\`look\_00\`) |
 | Arka plan ağaçları | kaidenin 1–3 m arkasında, 2,5–5 m boyunda |
-| Çit / bambu | yoldan 4–5 m uzakta; sahneyi kapatır, ufku gizler |
+| Çit / bambu | yoldan 4–5 m uzakta; sahneyi kapatır, ufku gizler. Yolun son 11 m’sinde (\`REF\_bambu\_bitis\` noktasından sonra) bambu korusu yok, çit kalır: ilerideki ev çitin üstünden görünsün |
 | Görünür derinlik | yoldan en fazla 30–40 m; ötesi gökyüzü ve sis |
 | İnsan ölçüsü | girişteki `REF_insan_175cm` silindiri 1,75 m |
 
@@ -71,7 +71,7 @@ Uygulama sahneyi adlardan tanır. Aşağıdaki adlar ve ekler sabit; geri kalan 
 | `bench`, `cam_bench` | Çelik sehpasının üst yüzeyi ve ona bakan nokta | Çelik saksıları buraya dizilir |
 | `light_01`, `light_02` … | Fener haznelerinin ortası | Gece sıcak ışık yanar |
 
-Kamera duraklar arasında `cam_00 → cam_01 → … → cam_bench` noktalarından geçen yumuşak bir eğriyle gider; noktaları sırayla ve aralarında engel kalmayacak şekilde koy.
+Kamera duraklar arasında `cam_00 → cam_01 → … → cam_10` noktalarından geçen yumuşak bir eğriyle gider; noktaları sırayla ve aralarında engel kalmayacak şekilde koy. Çelik tezgâhı bu sıranın dışında: kamera ona yalnızca \`cam\_00\`’dan düz bir çizgiyle gider (\`REF\_kamera\_tezgah\`), bu çizginin çevresi de boş kalsın. Bir ağaca dokununca kamera aradaki duraklara dönmeden yol boyunca doğrudan o kaideye yürür. \`ev\` noktası yolun sonundan 8 m ileride ve 2 m sağda duran evin yeri, yönü ve ölçeği (1,25): geleneksel bir minka, taş temel, yükseltilmiş döşeme, önde engawa, şoji cephe, kalın saz kırma çatı (ölçekle saçak \~3,75 m, mahya \~7,75 m). Girişten yaklaşık 55 m uzakta ve sisin içinde göründüğü için silüeti önemli, ayrıntısı değil: az poligon, tek malzeme seti, 2K’yı aşmayan dokular. Gece şojiler içeriden ışık sızdırır (emission maskesi ayrı).
 
 **Nesne adı ekleri (mevsim ve hava).** Adın başına gelir, gerisi serbest: `no_winter_akcaagac_yaprak_03` gibi.
 
@@ -173,7 +173,7 @@ Işık dışa aktarılmaz: sahnedeki Sun ve lambalar yalnızca senin önizlemen 
 
 ## Mevsimler ve hava
 
-- **Gökyüzü yok:** gece, bulut, yağmur, kar ve sis kodda. Ortama gökyüzü küresi ya da HDRI koyma; ufku çit, ağaç ve bambu kapatsın.
+- **Gökyüzü yok:** gece, bulut, yağmur, kar ve sis kodda. Ortama gökyüzü küresi ya da HDRI koyma; ufku çit, ağaç, bambu ve yolun sonundaki ev kapatsın.
 - **Mevsim:** nesneleri ad eklerine göre ayır (Adlandırma bölümü). Kışın yaprak döken ağaçların yalnızca dalları kalır; bu yüzden gövde ve dalları yapraklardan ayrı nesne yap.
 - **Akçaağaç renkleri:** `M_akcaagac_yaprak` malzemesine ilkbahar, yaz ve sonbahar dokularını ayrı dosya olarak hazırla; uygun olanı kod takar.
 - **Kar:** `snow_` ile başlayan ince örtüler (taş üstleri, fener çatısı, çalı tepeleri), alttaki yüzeyden 3–5 mm yukarıda.
@@ -194,7 +194,7 @@ Bana sıkıştırılmamış GLB gönder; sıkıştırmayı (geometri ve dokular)
 
 ## Göndermeden önce kontrol listesi
 
-- [ ] Bütün noktalar yerinde ve adları değişmemiş (`ped_01`…`ped_10`, `cam_00`…`cam_10`, `look_00`, `bench`, `cam_bench`, `light_01`…)
+- [ ] Bütün noktalar yerinde ve adları değişmemiş (\`ev\` dahil) (`ped_01`…`ped_10`, `cam_00`…`cam_10`, `look_00`, `bench`, `cam_bench`, `light_01`…)
 - [ ] Her `ped_XX` kaidenin üst yüzeyinde, yüzey düz
 - [ ] Önizleme kameralarında her durakta bonsainin önü açık, arkasında yaprak ya da çit var
 - [ ] Kamera koridorunda (0,8 m) hiçbir şey yok

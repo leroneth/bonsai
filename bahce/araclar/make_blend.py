@@ -56,11 +56,16 @@ for i, (x, z) in enumerate(pts): sp.points[i].co = (*B(x, 0.01, z), 1)
 yol = bpy.data.objects.new("yol_egrisi", cu); C_REF.objects.link(yol)
 
 # kamera yolu: kameranın duraklar arasında geçtiği çizgi (0,8 m çevresi boş kalmalı)
-cu2 = bpy.data.curves.new("REF_kamera_yolu", "CURVE"); cu2.dimensions = "3D"; sp2 = cu2.splines.new("NURBS"); cp = [s["cam"] for s in L["stops"]]
+cu2 = bpy.data.curves.new("REF_kamera_yolu", "CURVE"); cu2.dimensions = "3D"; sp2 = cu2.splines.new("NURBS"); cp = [s["cam"] for s in L["stops"] if s["name"] != "bench"]
 sp2.points.add(len(cp) - 1)
 for i, c in enumerate(cp): sp2.points[i].co = (*B(*c), 1)
 sp2.use_endpoint_u = True; sp2.order_u = 3
 ky = bpy.data.objects.new("REF_kamera_yolu", cu2); C_REF.objects.link(ky); ky.data.materials.append(mat("REF_kamera_yolu", (.9, .3, .2)))
+# girişten çelik tezgâhına giden düz kamera geçişi
+_b = [x for x in L["stops"] if x["name"] == "bench"][0]
+cu3 = bpy.data.curves.new("REF_kamera_tezgah", "CURVE"); cu3.dimensions = "3D"; sp3 = cu3.splines.new("POLY"); sp3.points.add(1)
+sp3.points[0].co = (*B(*L["stops"][0]["cam"]), 1); sp3.points[1].co = (*B(*_b["cam"]), 1)
+kt = bpy.data.objects.new("REF_kamera_tezgah", cu3); C_REF.objects.link(kt); kt.data.materials.append(ky.data.materials[0])
 
 # ---------- zemin, basamak taşları ----------
 bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 18, 0)); g = bpy.context.active_object; g.name = "REF_zemin_cakil"
@@ -94,6 +99,8 @@ for stp in L["stops"]:
     if nm == "bench":
         top = box("REF_celik_sehpasi", (1.2, .42, .05), B(px, py - .025, pz), C_REF, M["ahsap"], .005); top.rotation_euler[2] = yaw + math.pi / 2
         for k in range(5): cyl(f"REF_celik_saksi_{k}", .045, .08, B(px + t[0] * (k - 2) * .22, py + .04, pz + t[1] * (k - 2) * .22), C_REF, M["saksi"], seg=10, r2=.035)
+        for x_ in (-.52, .52):
+            for z_ in (-.16, .16): cyl(f"REF_celik_ayak_{x_}_{z_}", .025, py, B(px + t[0] * x_ + n[0] * z_, py / 2, pz + t[1] * x_ + n[1] * z_), C_REF, M["ahsap"], seg=6)
         continue
     blk = box(f"REF_kaide_{nm}", (.46, .46, py - .06), B(px, (py - .06) / 2, pz), C_REF, M["tas"], .01); blk.rotation_euler[2] = yaw
     slab = box(f"REF_kaide_tabla_{nm}", (.6, .5, .06), B(px, py - .03, pz), C_REF, M["tas_koyu"], .008); slab.rotation_euler[2] = yaw
@@ -124,6 +131,18 @@ for side in (-1, 1):
     for i in range(0, len(vs) - 2, 2): fs.append((i, i + 2, i + 3, i + 1))
     me = bpy.data.meshes.new(f"REF_cit_{side}"); me.from_pydata(vs, [], fs); obj(f"REF_cit_{'sag' if side > 0 else 'sol'}", me, C_REF, M["bambu"])
 
+# ---------- yolun sonunda, sisin içinde ev (minka): yer ve kaba hacim ----------
+H = L["house"]; hx, hz = H["pos"]
+ev = bpy.data.objects.new("ev", None); ev.empty_display_type = "ARROWS"; ev.empty_display_size = 2; C_PTS.objects.link(ev)
+ev.location = B(hx, 0, hz); ev.rotation_euler[2] = H["rotY"]; ev.scale = (H["scale"],) * 3
+def child(o): o.parent = ev; return o
+for args in [("REF_ev_temel", (9.6, 6.6, .4), (0, 0, .2), M["tas"]), ("REF_ev_doseme", (9, 6, .12), (0, 0, .56), M["ahsap"]), ("REF_ev_govde", (8.6, 5.6, 2.3), (0, 0, 1.77), M["tas"]), ("REF_ev_engawa", (9, 1.1, .08), (0, -3.4, .58), M["ahsap"])]:
+    nm_, sz_, loc_, m_ = args; child(box(nm_, sz_, loc_, C_REF, m_))
+rv = [(-5.7, -4.2, 3.0), (5.7, -4.2, 3.0), (5.7, 4.2, 3.0), (-5.7, 4.2, 3.0), (-2.1, 0, 6.2), (2.1, 0, 6.2)]
+rme = bpy.data.meshes.new("REF_ev_cati"); rme.from_pydata(rv, [], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)]); child(obj("REF_ev_cati", rme, C_REF, M["govde"]))
+# yolun son 11 metresinde bambu korusu yok: ev girişten görünsün
+x0, z0 = at(L["bambooClearFrom"]); empty("REF_bambu_bitis", B(x0, 0, z0), C_REF, "PLAIN_AXES", 1.5)
+
 # insan ölçeği (1,75 m) girişte
 cyl("REF_insan_175cm", .22, 1.75, B(-3.2, .875, 2.0), C_REF, M["insan"], 12)
 
@@ -132,7 +151,7 @@ markers = sc.timeline_markers
 for i, stp in enumerate(L["stops"]):
     nm = stp["name"]; cd = bpy.data.cameras.new(f"kamera_{nm}"); cd.sensor_fit = "VERTICAL"; cd.angle_y = math.radians(56); cd.clip_start = .05; cd.clip_end = 400
     co = bpy.data.objects.new(f"kamera_{nm}", cd); C_CAM.objects.link(co); co.location = B(*stp["cam"])
-    tgt = B(*stp["look"]) if nm == "00" else B(stp["ped"][0], stp["ped"][1] + .24, stp["ped"][2])
+    tgt = B(*stp["look"]) if "look" in stp else B(stp["ped"][0], stp["ped"][1] + .24, stp["ped"][2])
     d = tgt - co.location; co.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     # uygulama görüntüyü kartlar için biraz yukarı kaydırır: shift_y aynısını yapar
     cd.shift_y = -.11
@@ -144,15 +163,15 @@ sun = bpy.data.lights.new("onizleme_gunes", "SUN"); sun.energy = 3.5; so = bpy.d
 w = bpy.data.worlds.new("Dunya"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.62, .72, .84, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 # ---------- dosya içinde okunacak not ----------
-txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v6.md")
-txt.write(open("/home/claude/blend/KISITLAR_v6.md").read())
-sc["bahce_surum"] = "v6"
+txt = bpy.data.texts.new("OKU_BENI_KISITLAR_v7.md")
+txt.write(open("/home/claude/blend/KISITLAR_v7.md").read())
+sc["bahce_surum"] = "v7"
 for a in bpy.data.screens:
     pass
-bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v6.blend", compress=True)
+bpy.ops.wm.save_as_mainfile(filepath="/home/claude/blend/bahce_baslangic_v7.blend", compress=True)
 print("saved blend")
 
 # ayrıca GLB: noktalar ve referans (başka Blender sürümleri için yedek)
 for o in C_CAM.objects: o.hide_set(False)
-bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v6.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath="/home/claude/blend/bahce_baslangic_v7.glb", export_format="GLB", use_selection=False, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 print("saved glb")
