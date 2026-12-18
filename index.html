@@ -404,7 +404,10 @@ body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload,body.g3d #app>.ghint,bo
 /* inceleme: kartlar aşağı kayıp kaybolur, ağaç kameranın önünde döner */
 body.ginspect .gbottom{transform:translate3d(0,calc(100% + 90px),0);opacity:0;pointer-events:none}
 .ghint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);transform:translate(-50%,16px);z-index:3;opacity:0;pointer-events:none;transition:opacity .4s .15s,transform .5s .15s;
-  font-size:13px;font-weight:500;padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--solid) 86%,transparent);color:var(--ink);white-space:nowrap;box-shadow:0 0 0 1px var(--edge)}
+  display:flex;flex-direction:column;align-items:center;gap:10px}
+.ghint span{font-size:13px;font-weight:500;padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--solid) 86%,transparent);color:var(--ink);white-space:nowrap;box-shadow:0 0 0 1px var(--edge)}
+.gfront{font:inherit;font-size:15px;font-weight:600;padding:11px 22px;border:0;border-radius:999px;background:var(--moss);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .15s}
+.gfront:active{transform:scale(.96)}body.ginspect .ghint .gfront{pointer-events:auto}
 body.ginspect .ghint{opacity:1;transform:translate(-50%,0)}
 .gdots{display:flex;justify-content:center;gap:8px;margin:0 0 10px}
 .gdots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:var(--bg);box-shadow:0 0 0 1px var(--edge);opacity:.55;transition:width .35s ease,opacity .35s ease}
@@ -872,7 +875,7 @@ window.addEventListener("hashchange", () => { if ($("#ov").classList.contains("o
    Veri, kartlar ve kayıt düğmeleri bu dosyadaki aynı fonksiyonlarla çalışır: bahçeden suladığın ağaç her yerde sulanmış görünür. */
 let G = null, gLoading = false, gMoveT = 0, gStop = +(sessionStorage.getItem("gStop") || 0);
 function gardenStops() {
-  const L = st.trees.map(t => ({ kind: "t", id: t.id, t, sp: SPM[t.sp], phase: treePhase(t)?.k || null }));
+  const L = st.trees.map(t => ({ kind: "t", id: t.id, t, sp: SPM[t.sp], phase: treePhase(t)?.k || null, front: t.gFront ?? null }));
   const nc = (st.cuttings || []).filter(c => cAlive(c) > 0).length; if (nc) L.push({ kind: "c", id: "cut", n: nc });
   return L;
 }
@@ -881,6 +884,7 @@ const gApi = {
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
   onMove: () => { $("#gcards")?.classList.add("moving"); clearTimeout(gMoveT); gMoveT = setTimeout(() => $("#gcards")?.classList.remove("moving"), 4000); },
   onInspect: on => { document.body.classList.toggle("ginspect", on); },
+  onFront: (id, f) => { const t = st.trees.find(x => x.id === id); if (!t) return; t.gFront = Math.round(f * 1000) / 1000; save(); toast(`${t.name}: ön yüz kaydedildi`); },
   onStop: n => { gStop = n; try { sessionStorage.setItem("gStop", n); } catch (e) {} gCards(); },
   // noktalar kameranın konumunu izler: aktif nokta kayarken genişliği iki nokta arasında yumuşakça geçer
   onPos: p => { const b = document.querySelectorAll("#gdots button"); b.forEach((x, i) => { const k = Math.max(0, 1 - Math.abs(p - i)); x.style.width = (8 + 16 * k).toFixed(1) + "px"; x.style.opacity = (.55 + .45 * k).toFixed(2); }); },
@@ -893,8 +897,9 @@ function viewGarden(app) {
   app.innerHTML = `<div class="top gtop"><div><h1>Bahçe${sealH()}</h1><div class="sub">${td.getDate()} ${MONL[td.getMonth()]}${s.city ? " · " + esc(s.city) : ""} · <button class="gbeta" id="gbeta" aria-label="Deneme: dokununca hız göstergesi">deneme</button></div></div><a class="iconbtn" href="#bugun" aria-label="Bugün sayfasına dön">${ic("x")}</a></div>
     <div class="gload" id="gload" ${G ? "hidden" : ""}>Bahçe hazırlanıyor…</div>
     <div class="gbottom"><div class="gdots" id="gdots"></div><div class="gcards" id="gcards"></div></div>
-    <div class="ghint">Döndürmek için sürükle · bitirmek için boşluğa dokun</div>`;
+    <div class="ghint"><button type="button" class="gfront">Önü bu olsun</button><span>Döndürmek için sürükle · bitirmek için boşluğa dokun</span></div>`;
   gCards();
+  $(".gfront").onclick = e => { e.stopPropagation(); G?.setFront(); };
   $("#gbeta").onclick = () => { if (window.__gfps) { clearInterval(window.__gfps); window.__gfps = 0; $("#gfps")?.remove(); return; }
     const d = document.createElement("div"); d.id = "gfps"; d.className = "gfps"; document.body.appendChild(d); let n = 0, t0 = performance.now();
     const tick = () => { n++; if (window.__gfps) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
@@ -910,7 +915,8 @@ function viewGarden(app) {
 function gCards() { try { gCards0(); } catch (err) { console.error(err); const el = $("#gcards"); if (el) { el.classList.remove("moving"); el.innerHTML = `<div class="card small">Kart çizilemedi: ${esc(String(err && err.message || err))}</div>`; } } }
 function gCards0() {
   const el = $("#gcards"); if (!el) return;
-  const L = gardenStops(), n = L.length + 1; gStop = clampI(gStop, 0, n - 1);
+  // çelik sehpası noktalarda yok: yalnızca girişten ona dokunarak gidilir (sıradaki son durak numarası onun)
+  const L = gardenStops(), n = L.filter(x => x.kind !== "c").length + 1; gStop = clampI(gStop, 0, L.length);
   const dots = $("#gdots");
   if (dots.children.length !== n) {
     dots.innerHTML = Array.from({ length: n }, (_, i) => `<button data-gs="${i}" aria-label="${i === 0 ? "Giriş" : L[i - 1].kind === "c" ? "Çelikler" : esc(L[i - 1].t.name)}"></button>`).join("");
@@ -920,7 +926,7 @@ function gCards0() {
   let h = "";
   if (gStop === 0) {
     const al = [...alerts(), ...cutAlerts()], { head, sub } = sumParts(al), c = st.weather?.cur || {};
-    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır ya da bir ağaca dokun.</p></div>`
+    h = `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır, ekranın kenarına ya da bir ağaca dokun.${L.some(x => x.kind === "c") ? " Çeliklerin sağdaki tezgâhta." : ""}</p></div>`
       + al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p></div></div>`).join("")
       ;
   } else {
