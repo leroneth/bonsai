@@ -460,44 +460,41 @@ export function mount(host, api) {
   const SPRING_W = 3.8; // bırakınca oturma yayı: düşük = daha sakin
   let bench = null, bt = 0, btTo = 0, btw = null, btDone = 0, pendGo = null;
   const poseOf = S => { const p = at(S.s).addScaledVector(nrm(S.s), S.lat).setY(S.y), dx = S.look.x - p.x, dz = S.look.z - p.z; return [p, Math.atan2(-dx, -dz), Math.atan2(S.look.y - p.y, Math.hypot(dx, dz))]; };
+  // Kamera bir "bakış noktasına" bakar; nokta bir kaideden ötekine akar. Açı karıştırmaktan daha sakin: ters dönme, sıçrama olmaz.
+  const sm = x => x * x * x * (x * (x * 6 - 15) + 10), vL = new THREE.Vector3();
+  const sstep = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const lastCam = { s: 0, lat: 0, y: 1.45, look: new THREE.Vector3() };
+  const remember = (s, lat, y) => { lastCam.s = s; lastCam.lat = lat; lastCam.y = y; lastCam.look.copy(vL); };
   function placeBench() {
-    const [pa, ya, qa] = poseOf(stops[0]), [pb, yb, qb] = poseOf(bench), e = bt;
-    cam.position.copy(pa).lerp(pb, e); cam.quaternion.setFromEuler(new THREE.Euler(lerp(qa, qb, e), ya + Math.atan2(Math.sin(yb - ya), Math.cos(yb - ya)) * e, 0, "YXZ"));
+    const [pa] = poseOf(stops[0]), [pb] = poseOf(bench), e = bt;
+    cam.position.copy(pa).lerp(pb, sstep(e)); vL.copy(stops[0].look).lerp(bench.look, sm(e)); cam.lookAt(vL);
     finishCam(Math.sin(Math.PI * e));
   }
-  let jump = null; // { a, b }: uzak kaideye doğrudan geçiş, aradaki kaidelere dönmeden
-  const sstep = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  let jump = null; // uzak kaideye doğrudan geçiş: o anki duruştan başlar, aradaki kaidelere dönmez
   function placeCam() {
     if (bench && bt > 0) return placeBench();
     if (jump) return placeJump();
-    const i = clamp(Math.floor(pos), 0, stops.length - 1), j = clamp(i + 1, 0, stops.length - 1), f = clamp(pos - i, 0, 1), e = lerp(f, f * f * (3 - 2 * f), .5);
+    const i = clamp(Math.floor(pos), 0, stops.length - 1), j = clamp(i + 1, 0, stops.length - 1), f = clamp(pos - i, 0, 1), e = sstep(f);
     const A = stops[i], B = stops[j]; if (!A) return;
-    // konum hıza doğrudan bağlı (yavaşlama zaman eğrisinde); bakış ve yan kayma hafifçe yumuşatılır
+    // konum hıza doğrudan bağlı (yavaşlama zaman eğrisinde); yan kayma ve yükseklik yumuşak
     const s = lerp(A.s, B.s, f), lat = lerp(A.lat, B.lat, e), y = lerp(A.y, B.y, e);
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
-    // Bakış bir kaideden ötekine yavaşça döner. Kaideler yolun iki yanında olduğu için dönüş 180°'ye yaklaşır;
-    // kısa yoldan dönmek ortada aniden ters yöne sıçratır. Bu yüzden dönüş her zaman yolun ilerisinden geçer
-    // ve açı konuma bağlı tek bir sürekli değerdir: sürüklerken geri gelsen de sıçrama olmaz.
-    const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
-    const [ya, pa] = yp(camA, A.look), [yb, pb] = yp(camB, B.look), d = wrap(yb - ya);
-    // çapraz bakışta iki kaide arası ~90°: kısa yoldan döner (zaten yolun ilerisinden geçer). Çok geniş açıda yine ileriden dolaşır.
-    const yf = yp(camA, at(Math.min(PL, (A.s + B.s) / 2 + 4)))[0], yaw = i === j ? ya : Math.abs(d) < 2.4 ? ya + d * e : ya + (wrap(yf - ya) + wrap(yb - yf)) * e;
-    const pitch = lerp(pa, pb, e) * (1 - .35 * Math.sin(Math.PI * f));   // yolda hafifçe göz hizasına kalkar
-    cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
-    finishCam(Math.sin(Math.PI * f));
+    const m = i === j ? 0 : Math.sin(Math.PI * f);
+    vL.copy(A.look).lerp(B.look, sm(f));
+    // yolun ortasında bakış biraz ileriye ve göz hizasına kayar: yere bakmaz, yolu görür
+    if (m) { vL.addScaledVector(tan(s), 2.2 * m); vL.y += .35 * m; }
+    cam.lookAt(vL); remember(s, lat, y);
+    finishCam(m);
   }
   const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  // Doğrudan geçiş: kamera yol boyunca yürür, başta yola döner, sonda hedef kaideye; aradaki kaidelere bakmaz
   function placeJump() {
-    const A = stops[Math.round(jump.a)], B = stops[jump.b], e = clamp((pos - jump.a) / (jump.b - jump.a), 0, 1);
-    const s = lerp(A.s, B.s, e), lat = lerp(A.lat, B.lat, sstep(e)), y = lerp(A.y, B.y, sstep(e));
+    const J = jump, B = stops[J.b], e = clamp((pos - J.a) / (J.b - J.a), 0, 1), fwd = J.b > J.a;
+    const s = lerp(J.s0, B.s, e), lat = lerp(J.lat0, B.lat, sstep(e)), y = lerp(J.y0, B.y, sstep(e));
     vA.copy(at(s)).addScaledVector(nrm(s), lat); vA.y = y; cam.position.copy(vA);
-    const camA = at(A.s).addScaledVector(nrm(A.s), A.lat).setY(A.y), camB = at(B.s).addScaledVector(nrm(B.s), B.lat).setY(B.y);
-    // yol boyunca yürürken bakış hep dokunulan ağaçta kalır; yandaki kaidelere dönmez
-    const [ya, pa] = yp(camA, A.look), [yl, pl] = yp(vA, B.look), w1 = sstep(e / .25);
-    const yaw = yl + wrap(ya - yl) * (1 - w1), pitch = lerp(pa, pl, w1) * (1 - .5 * Math.sin(Math.PI * e));
-    cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+    // ileri giderken bakış hemen hedef ağaca kilitlenir; geri giderken yavaşça (bakış hep önde kalır, ters dönmez)
+    vL.copy(J.look0).lerp(B.look, sm(fwd ? clamp(e / .4, 0, 1) : e));
+    cam.lookAt(vL); remember(s, lat, y);
     finishCam(Math.min(1, Math.min(e, 1 - e) * 4));
   }
   function finishCam(m) { // m: yolun ortasında olma oranı (durakta 0)
@@ -595,7 +592,7 @@ export function mount(host, api) {
     else if (pos !== target) {
       // dokunarak gidilen kaide: sabit süreli, yavaş başlayıp yavaş biten geçiş; uzak kaideye gitmek de en fazla 2,6 sn
       if (!tw || tw.to !== target) { tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(1900 + 450 * (Math.abs(target - pos) - 1), 1300, 3400) };
-        jump = Math.abs(target - pos) > 1.01 && Math.abs(pos - Math.round(pos)) < .03 ? { a: pos, b: target } : null; }
+        jump = Math.abs(target - pos) > 1.01 ? { a: pos, b: target, s0: lastCam.s, lat0: lastCam.lat, y0: lastCam.y, look0: lastCam.look.clone() } : null; }
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
     if (!dragging && bt === 0 && btTo === 0 && lastStop !== target && Math.abs(pos - target) < .025 && Math.abs(vel) < .25 && Number.isInteger(target)) { lastStop = target; settle(); }
@@ -708,7 +705,7 @@ export function mount(host, api) {
     // Takvim, Türler, Ayarlar açıkken: bahçenin o anki karesi bulanık çizilir ve sahne durur (pil harcamaz)
     backdrop(on) {
       if (on) { dropInspect(); finishMotion(); bd = true; running = true; drawBackdrop(); running = false; return; }
-      if (!bd) return; bd = false; running = true; dirty = true; resize(); kick(); }, sync, go(i) { if (insp) return; aimFrame(bench && i >= stops.length ? "b" : clamp(i, 0, stops.length - 1)); if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
+      if (!bd) return; bd = false; running = true; dirty = true; resize(); kick(); }, sync, go(i, o) { if (insp) return; if (o?.instant) { dropInspect(); this.go(i); finishMotion(); fr.off = fr.toOff; fr.back = fr.toBack; dirty = true; kick(); return; } aimFrame(bench && i >= stops.length ? "b" : clamp(i, 0, stops.length - 1)); if (bench && i >= stops.length) { if (Math.round(target) === 0 && Math.abs(pos) < .03) { btTo = 1; btw = null; kick(); } else { pendGo = null; target = 0; lastStop = -1; spring = false; tw = null; jump = null; kick(); } return; }
       if (bt > 0 || btTo) { pendGo = clamp(i, 0, stops.length - 1); btTo = 0; btw = null; kick(); return; } lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
     setFront, hasBench: () => !!bench, pickAt: (x, y) => pick({ clientX: x, clientY: y }), probe(s, l, y = .6) { placeCam(); const v = at(s).addScaledVector(nrm(s), l); v.y = y; v.project(cam); const r = el.getBoundingClientRect(); return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height)]; }, inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running || bd) return; running = true; dirty = true; resize(); kick(); },

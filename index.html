@@ -265,14 +265,20 @@ pre.out{white-space:pre-wrap;background:var(--card2);border-radius:14px;padding:
 
 <style>
 /* Takvim */
-.cal2{display:flex;align-items:flex-start;margin:0 -16px 0 0}
+.cal2{display:flex;align-items:flex-start}
 .cl{flex:none;width:6.6em;display:flex;flex-direction:column}
 .chd,.cmh{height:30px}.clb,.cc{height:34px}
 .clb{display:flex;align-items:center;font-size:12.5px;font-weight:600;line-height:1.15;padding-right:8px;text-wrap:balance}
-.cs{flex:1;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x proximity;scrollbar-width:none;container-type:inline-size}
+.cs{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x mandatory;scrollbar-width:none;container-type:inline-size}
 .cs::-webkit-scrollbar{display:none}
-.cg{display:grid;grid-template-columns:repeat(12,calc(100cqw / 3.5));grid-auto-rows:auto}
+.cg{display:grid;grid-template-columns:repeat(12,calc(100cqw / 3));grid-auto-rows:auto}
 @container (min-width:520px){.cg{grid-template-columns:repeat(12,calc(100cqw / 5))}}
+.chd{display:flex;align-items:center;gap:4px}
+.cpg{width:30px;height:28px;border:0;border-radius:9px;background:var(--card2);color:var(--ink);display:grid;place-items:center;padding:0}.cpg svg{width:16px;height:16px}
+.srow{display:flex;gap:8px;align-items:stretch;margin:0 0 12px}.srow input{flex:1;min-width:0;margin:0}
+.sfilt{flex:none;min-height:48px;padding:0 14px;gap:6px}.sfilt svg{width:18px;height:18px}.sfilt.on{background:var(--ink);color:var(--bg)}
+.opts{display:grid;gap:6px}.opt{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 16px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);font:inherit;font-size:16px;text-align:left}
+.opt.on{background:var(--ink);color:var(--bg)}.opt svg{width:18px;height:18px}
 .cmh{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--mute);scroll-snap-align:start;scroll-margin-left:3px;margin:0 3px;border-radius:9px}
 .cmh.cur{background:var(--ink);color:var(--bg)}
 
@@ -436,10 +442,10 @@ body.g3d .gdots.live button{transition:none}
 body.g3d::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 150px);z-index:1;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 72%,transparent),transparent)}
 /* 3D'nin üstünde canlı bulanıklık (backdrop-filter) iPhone'da her karede yeniden hesaplanır: hem yavaşlatır hem katmanları kaybettirebilir.
    Bahçede yüzeyler bulanıksız, biraz daha opak */
-body.g3d .card,body.g3d .al,body.g3d .iconbtn,body.g3d .nav,body.g3d .gdots button{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.g3d .card,body.g3d .al,body.g3d .iconbtn,body.g3d .gdots button{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 body.g3d .gcards .card{background:color-mix(in srgb,var(--solid) 90%,transparent)}
 body.g3d .gcards .al.frost{background:color-mix(in srgb,var(--frostbg) 94%,transparent)}body.g3d .gcards .al.clay{background:color-mix(in srgb,var(--claybg) 94%,transparent)}body.g3d .gcards .al.sun{background:color-mix(in srgb,var(--sunbg) 94%,transparent)}body.g3d .gcards .al.moss{background:color-mix(in srgb,var(--mossbg) 94%,transparent)}
-body.g3d .nav{background:color-mix(in srgb,var(--bg) 92%,transparent)}body.g3d .iconbtn{background:color-mix(in srgb,var(--solid) 88%,transparent)}
+body.g3d .nav{background:color-mix(in srgb,var(--bg) 58%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}body.g3d .iconbtn{background:color-mix(in srgb,var(--solid) 88%,transparent)}
 .gtest{position:relative;margin:2px -16px 0;display:grid;gap:6px}
 .gtest .chips{margin:0;padding:0 16px}
 .gtest .chip{background:color-mix(in srgb,var(--solid) 90%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -508,7 +514,7 @@ const P = {
   cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', chevL: '<path d="M14.5 6l-6 6 6 6"/>', chevR: '<path d="M9.5 6l6 6-6 6"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
@@ -931,13 +937,13 @@ const gApi = {
   frameOf: k => gFrameOf(k),
   onPos: p => { if (Math.abs(p - Math.round(p)) > .04) dotsShow(); const b = document.querySelectorAll("#gdots button"); b.forEach((x, i) => { const k = Math.max(0, 1 - Math.abs(p - i)); x.style.width = (8 + 16 * k).toFixed(1) + "px"; x.style.opacity = (.55 + .45 * k).toFixed(2); }); },
 };
-let gMode = "off";
+let gMode = "off", gPrevMode = "off";
 function gardenMode(m) {
   const b = document.body.classList; if (m !== "live") { b.remove("ginspect"); G?.inspect(false); }
   b.toggle("g3d", m === "live" || m === "detail"); b.toggle("gdetail", m === "detail"); b.toggle("gglass", m === "glass");
   let host = $("#garden3d"); if (m !== "off" && !host) { host = document.createElement("div"); host.id = "garden3d"; document.body.prepend(host); }
   if (host) host.hidden = m === "off";
-  const was = gMode; gMode = m;
+  const was = gMode; gMode = m; gPrevMode = was;
   if (m === "off") { G?.pause(); return; }
   ensureGarden();
   if (!G) return;
@@ -952,8 +958,8 @@ function ensureGarden() {
 }
 // ağaç ya da çelik ayrıntısı açılınca kamera o kaideye gider
 function gFocus(kind, id) { if (!G3D) return; const L = gardenStops(); const k = kind === "c" ? L.findIndex(x => x.kind === "c") + 1 : L.findIndex(x => x.kind === "t" && x.id === id) + 1;
-  if (k > 0) { gStop = k; try { sessionStorage.setItem("gStop", k); } catch (e) {} G?.go(k); } }
-function detailFrame() { const a = $("#app"); if (!G || !a) return; const H = innerHeight; G.setFrame((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0) / H + .05, a.getBoundingClientRect().top / H, true); }
+  if (k > 0) { gStop = k; try { sessionStorage.setItem("gStop", k); } catch (e) {} G?.go(k, { instant: gPrevMode !== "live" && gPrevMode !== "detail" }); } }
+function detailFrame() { const a = $("#app"); if (!G || !a) return; const H = innerHeight; G.setFrame(.07, a.offsetTop / H, true); } // offsetTop: açılış kaymasından etkilenmez
 /* ağaç paneli: alttan cam panel; tutamaçtan aşağı çekince ya da üstte görünen bahçeye dokununca kapanır */
 function detailPanel(fresh) {
   const a = $("#app"); if (!a) return;
@@ -964,8 +970,8 @@ function detailPanel(fresh) {
   const g = a.querySelector(".ggrab"); let y0 = null, dy = 0;
   g.onpointerdown = e => { y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); a.style.transition = "none"; };
   g.onpointermove = e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); a.style.transform = `translateY(${dy}px)`; };
-  g.onpointerup = g.onpointercancel = () => { if (y0 == null) return; y0 = null; a.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)"; if (dy > 90) { a.style.transform = "translateY(100%)"; setTimeout(() => { a.style.transform = ""; a.style.transition = ""; goH(backH()); }, 200); } else a.style.transform = ""; };
-  requestAnimationFrame(detailFrame);
+  g.onpointerup = g.onpointercancel = () => { if (y0 == null) return; y0 = null; a.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)"; if (dy > 90) { a.style.transform = "translateY(100%)"; setTimeout(() => { a.style.transform = ""; a.style.transition = ""; goH("#bahce"); if (G) { gApi.onMove(); G.go(0); } }, 220); } else a.style.transform = ""; };
+  requestAnimationFrame(detailFrame); setTimeout(detailFrame, 420);
 }
 const backH = () => prevBase === "agaclar" ? "#agaclar" : "#bahce";
 function viewGarden(app) {
@@ -1043,7 +1049,8 @@ function gExpand(on) { if (gExp === on && $(".gbottom")?.classList.contains("gex
   const gb = $(".gbottom"), top = Math.max($(".gtop")?.getBoundingClientRect().bottom || 0, $(".gtest")?.getBoundingClientRect().bottom || 0); if (gb && on) gb.style.setProperty("--gtb", Math.round(top + 10) + "px");
   $(".gbottom")?.classList.toggle("gexp", on); $("#gveil")?.classList.toggle("on", on); if (on) dotsHide(0); }
 function bindExpand(el) { if (!el || el.dataset.ex) return; el.dataset.ex = 1; let y0 = null, top0 = false;
-  el.addEventListener("scroll", () => { if (!gExp && el.scrollTop > 6 && el.scrollHeight > el.clientHeight + 24) gExpand(true); }, { passive: true });
+  el.addEventListener("scroll", () => { if (!gExp && el.scrollTop > 6 && el.scrollHeight > el.clientHeight + 24) { gExpand(true);
+      el.scrollTop = 0; el.style.overflowY = "hidden"; clearTimeout(el._xt); el._xt = setTimeout(() => { el.style.overflowY = ""; }, 470); } }, { passive: true });
   el.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; top0 = el.scrollTop <= 0; }, { passive: true });
   el.addEventListener("touchmove", e => { if (y0 == null || !gExp || !top0 || el.scrollTop > 0) return; if (e.touches[0].clientY - y0 > 36) { y0 = null; gExpand(false); } }, { passive: true });
   el.addEventListener("touchend", () => { y0 = null; }, { passive: true });
@@ -1599,7 +1606,7 @@ function calBlock(rows) {
     if (!c) return `<span class="cc"></span>`;
     const l = i > 0 && r.cell(ord[i - 1])?.bar, rr = i < 11 && r.cell(ord[i + 1])?.bar;
     return `<span class="cc"><i class="${c.cls}${c.bar && l ? " jl" : ""}${c.bar && rr ? " jr" : ""}" style="${c.style || ""}">${c.txt || ""}</i></span>`; }).join("")).join("");
-  return `<div class="cal2"><div class="cl"><span class="chd"></span>${rows.map(r => `<span class="clb">${r.label}</span>`).join("")}</div>
+  return `<div class="cal2"><div class="cl"><span class="chd"><button class="cpg" data-cp="-1" aria-label="Önceki aylar">${ic("chevL")}</button><button class="cpg" data-cp="1" aria-label="Sonraki aylar">${ic("chevR")}</button></span>${rows.map(r => `<span class="clb">${r.label}</span>`).join("")}</div>
     <div class="cs hs" data-cal><div class="cg">${head}${body}</div></div></div>`;
 }
 function calGrid(sp, place, t) {
@@ -1623,6 +1630,10 @@ function climRow() {
 /* Takvimleri birlikte kaydır */
 function initCals() {
   const els = [...document.querySelectorAll("[data-cal]")]; let lock = false;
+  // oklar bütün takvimleri birlikte 3 ay kaydırır (eşitleme bu sırada beklemede, yoksa kayma yarıda kesilir)
+  document.querySelectorAll("[data-cp]").forEach(b => b.onclick = () => { const el = b.closest(".cal2").querySelector("[data-cal]"), w = el.clientWidth;
+    const to = Math.max(0, Math.min(el.scrollWidth - w, Math.round((el.scrollLeft + +b.dataset.cp * w) / (w / 3)) * (w / 3)));
+    lock = true; clearTimeout(initCals._t); initCals._t = setTimeout(() => { lock = false; }, 700); els.forEach(o => o.scrollTo({ left: to, behavior: reduced ? "auto" : "smooth" })); });
   els.forEach(el => el.addEventListener("scroll", () => { if (lock) return; lock = true; els.forEach(o => { if (o !== el) o.scrollLeft = el.scrollLeft; }); requestAnimationFrame(() => lock = false); }, { passive: true }));
 }
 function viewCal(app) {
@@ -1632,7 +1643,7 @@ function viewCal(app) {
   if (!st.trees.length) h += `<div class="card muted small">Ağaç ekleyince her biri için takvim burada görünür. Türlerin takvimine <a href="#turler">Türler</a>'den bakabilirsin.</div>`;
   for (const t of st.trees) { const sp = SPM[t.sp]; if (!sp) continue;
     h += `<div class="card"><div class="row" style="margin-bottom:10px"><a href="#agac-${t.id}" class="grow" style="color:inherit;text-decoration:none"><b>${esc(t.name)}</b> <span class="muted small">${esc(subName(t))}</span></a></div>${calGrid(sp, t.place, t)}${treeBud(t) && treeBud(t) !== budMonth() && sp.group !== "tro" ? `<p class="tiny muted" style="margin:8px 0 0">Bu ağacın kendi tomurcuk kaydına göre kaydırıldı (${MONL[treeBud(t) - 1]}).</p>` : ""}</div>`; }
-  h += `<p class="tiny muted" style="margin:6px 6px 0">Takvim bu aydan başlar; sonraki ayları görmek için yana kaydır, bütün takvimler birlikte kayar. Kış koruması satırı, senin iklimindeki tipik en soğuk gecenin türün eşiğinin altına indiği ayları gösterir.</p>`;
+  h += `<p class="tiny muted" style="margin:6px 6px 0">Takvim bu aydan başlar; sonraki aylar için yana kaydır ya da köşedeki oklara dokun, bütün takvimler birlikte kayar. Kış koruması satırı, senin iklimindeki tipik en soğuk gecenin türün eşiğinin altına indiği ayları gösterir.</p>`;
   app.innerHTML = h; initCals();
 }
 
@@ -1642,14 +1653,15 @@ let spFilter = "all", spQ = "";
 const drops = n => `<span class="drops" aria-label="susuzluk ${n}/3">${"●".repeat(n)}${"○".repeat(3 - n)}</span>`;
 function viewSpeciesList(app) {
   app.innerHTML = `<div class="top"><div><h1>Türler</h1><div class="sub">${SPECIES.length} tür · senin iklimine göre takvim</div></div></div>
-  <input type="search" id="sq" placeholder="Ara: akçaağaç, ardıç, olive…" value="${esc(spQ)}"><div class="chips hs">${Object.entries(GRP).map(([k, v]) => `<button class="chip ${k === spFilter ? "on" : ""}" data-g="${k}">${v}</button>`).join("")}</div>
+  <div class="srow"><input type="search" id="sq" placeholder="Ara: akçaağaç, ardıç, olive…" value="${esc(spQ)}"><button class="btn ghost sfilt ${spFilter !== "all" ? "on" : ""}" id="sfilt" aria-label="Filtre: ${GRP[spFilter]}">${ic("leaf")}<span>${spFilter === "all" ? "Filtre" : GRP[spFilter]}</span></button></div>
   <div class="card" id="sll"></div>
   <div class="sec">Her türde geçerli kurallar</div><div class="card">${RULES.map(r => `<div class="task"><div class="ti">${ic("leaf")}</div><div><b>${r.t}</b><p>${r.d}</p></div></div>`).join("")}</div>`;
   const draw = () => { const q = spQ.toLocaleLowerCase("tr");
     const L = SPECIES.filter(s => (spFilter === "all" || (spFilter === "out" ? s.place !== "in" : spFilter === "in" ? s.place !== "out" : s.group === spFilter)) && (!q || (s.tr + s.en + s.lat).toLocaleLowerCase("tr").includes(q)));
     $("#sll").innerHTML = L.length ? L.map(s => `<a class="sl" href="#tur-${s.id}"><b>${esc(s.tr)}</b> <i>${esc(s.lat)}</i><div class="tags"><span class="tag ${s.place === "in" ? "" : "moss"}">${s.place === "out" ? "Dış mekân" : s.place === "in" ? "İç mekân" : "İç / dış"}</span><span class="tag frost">${T(s.minC)}°C</span><span class="tag">${drops(s.thirst)}</span><span class="tag">${s.level}</span>${st.trees.some(t => t.sp === s.id) ? '<span class="tag moss">sende var</span>' : ""}</div></a>`).join("") : `<p class="muted small" style="margin:0">Bulunamadı.</p>`; };
   draw(); $("#sq").oninput = e => { spQ = e.target.value; draw(); };
-  document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { spFilter = b.dataset.g; document.querySelectorAll("[data-g]").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  $("#sfilt").onclick = () => { sheet(`${sh("Türleri süz")}<div class="opts">${Object.entries(GRP).map(([k, v]) => `<button class="opt ${k === spFilter ? "on" : ""}" data-g="${k}"><span>${v}</span>${k === spFilter ? ic("check") : ""}</button>`).join("")}</div>`);
+    document.querySelectorAll("#sheet [data-g]").forEach(b => b.onclick = () => { spFilter = b.dataset.g; closeSheet(); const f = $("#sfilt"); f.classList.toggle("on", spFilter !== "all"); f.querySelector("span").textContent = spFilter === "all" ? "Filtre" : GRP[spFilter]; f.setAttribute("aria-label", "Filtre: " + GRP[spFilter]); draw(); }); };
 }
 function viewSpecies(id) {
   const s = SPM[id], app = $("#app"); if (!s) { goH("#turler"); return; }
