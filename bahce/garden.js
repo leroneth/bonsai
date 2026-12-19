@@ -496,11 +496,38 @@ export function mount(host, api) {
   }
   let handoff = null; const qT = new THREE.Quaternion();
   let jump = null; // { a, b, q0 }: bakış o anki açıdan doğrudan hedefin açısına döner, aradaki ağaçlara bakmaz
+  /* Uzak ağaca gidiş (iki ya da daha fazla durak): hedef ağaç ekranda hep son duracağı kadraja doğru ilerler.
+     Ağaca uzaklık hiç artmadan başlangıçtan son uzaklığa iner (yolun kıvrımı yakınlaşıp uzaklaştırmaz),
+     bakış da ağaca göre tanımlanır: ağacın ekrandaki yeri baştaki yerinden son yerine tek yönde kayar. */
+  const fV = new THREE.Vector3(), fB = new THREE.Vector3(), fZ = new THREE.Vector3(), fA = new THREE.Quaternion(), fD = new THREE.Quaternion();
+  const aimQ = (p, T, out) => { ghost.position.copy(p); ghost.lookAt(T); return out.copy(ghost.quaternion); };
+  function mkJump(b) { const j = { a: pos, b, q0: cam.quaternion.clone() };
+    if (Math.abs(b - Math.round(pos)) >= 2 && stops[b].look) { const T = stops[b].look; camPos(pos, fV);
+      j.far = true; j.o0 = cam.position.clone().sub(fV); j.r0 = cam.position.distanceTo(T);
+      j.d0 = aimQ(cam.position, T, new THREE.Quaternion()).invert().multiply(j.q0);
+      // yolun kendi uzaklığı (azalan yerlerde aynen izlenir, yolun kıvrılıp uzaklaştığı yerde yalnızca hafifçe düzeltilir)
+      const S = stops[b]; fZ.set(0, 0, 1).applyQuaternion(S.Q).multiplyScalar(fr.toBack); const N = 48, rm = []; let m = Infinity;
+      for (let k = 0; k <= N; k++) { const e = k / N; camPos(j.a + (b - j.a) * e, fV).addScaledVector(j.o0, 1 - e).addScaledVector(fZ, e); m = Math.min(m, fV.distanceTo(T)); rm.push(m); }
+      // son uzaklığın altına inilmez: yol ağacın yanından geçip sonra geri çekiliyorsa kamera o uzaklıkta kalır
+      const r1 = fV.distanceTo(T); j.rm = rm.map((v, k) => .85 * Math.max(v, r1) + .15 * lerp(j.r0, r1, k / N)); }
+    return j; }
+  function placeFar(e, w) { const S = stops[jump.b], T = S.look;
+    // son duruş (geri çekilme dahil) ve şu anki temel nokta: yol eğrisi + baştaki/sondaki geri çekilmenin karışımı
+    fZ.set(0, 0, 1).applyQuaternion(S.Q).multiplyScalar(fr.back); fB.copy(S.P).add(fZ);
+    camPos(pos, cam.position); cam.position.addScaledVector(jump.o0, 1 - e).addScaledVector(fZ, e);
+    const q = e * (jump.rm.length - 1), k0 = Math.min(Math.floor(q), jump.rm.length - 2), rmE = lerp(jump.rm[k0], jump.rm[k0 + 1], q - k0);
+    const r = rmE + (fB.distanceTo(T) - jump.rm[jump.rm.length - 1]) * e; // sondaki küçük fark (geri çekilme hâlâ oturuyorsa) yavaşça katılır
+    fV.copy(cam.position).sub(T); cam.position.copy(T).addScaledVector(fV, r / Math.max(1e-4, fV.length()));
+    // bakış: ağaca bakan açı × (baştaki sapma → sondaki sapma)
+    aimQ(fB, T, fA); fD.copy(fA.invert()).multiply(S.Q); fD.slerpQuaternions(jump.d0, fD.clone(), w);
+    aimQ(cam.position, T, fA); cam.quaternion.copy(fA).multiply(fD);
+    finishCam(0, true); }
   function placeCam() {
     if (!stops.length) return;
     if (bench && bt > 0) return placeBench();
     camPos(pos, cam.position);
     if (jump) { const e = clamp((pos - jump.a) / (jump.b - jump.a), 0, 1), w = turn(e), QB = stops[jump.b].Q, Qm = stops[0].Qm;
+      if (jump.far) return placeFar(e, w);
       // giriş ile 1. ağaç arasında (iki yönde de) bakış yolun derinliğinden geçer
       if (Qm && ((jump.b === 1 && jump.a < 1) || (jump.b === 0 && jump.a <= 1))) { qT.copy(jump.q0).slerp(Qm, w); cam.quaternion.copy(Qm).slerp(QB, w); cam.quaternion.slerpQuaternions(qT, cam.quaternion.clone(), w); }
       else cam.quaternion.copy(jump.q0).slerp(QB, w);
@@ -515,9 +542,9 @@ export function mount(host, api) {
   }
   const yp = (from, to) => { const dx = to.x - from.x, dz = to.z - from.z; return [Math.atan2(-dx, -dz), Math.atan2(to.y - from.y, Math.hypot(dx, dz))]; };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  function finishCam(m) { // m: yolun ortasında olma oranı (durakta 0)
+  function finishCam(m, noBack) { // m: yolun ortasında olma oranı (durakta 0)
     // kartlar uzunsa ağaç üstteki boşluğa sığsın: kamera biraz geri çekilir (durakta), görüntü merkezi boşluğun ortasına kayar
-    if (fr.back > .001) { const k = 1 - m * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
+    if (fr.back > .001 && !noBack) { const k = 1 - m * .6; cam.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(cam.quaternion), fr.back * k); }
     // gölgeler yalnızca durunca yenilenir; kaydırırken her karede gölge hesaplanmaz
     if (bench && bt > .98 && shadowAt !== "b") { shadowAt = "b"; sunL.target.position.copy(bench.ped); sunL.position.copy(bench.ped).addScaledVector(SKY.sun, 20); sunL.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
     const near = Math.round(pos); if (bt === 0 && !jump && near !== shadowAt && Math.abs(pos - near) < .02 && Math.abs(pos - target) < .02) { shadowAt = near; const c = (stops[near].ped || stops[near].look);
@@ -608,7 +635,7 @@ export function mount(host, api) {
       // yani fren hissi ve "oturma" yok. Süre mesafeden: en yüksek hız sınırı aşılmaz.
       if (!rel || rel.p1 !== target) { const d = target - pos, Lm = pathLen(pos, target), T = reduce ? .2 : Math.min(3.2, Math.max(1.2, 1.875 * Lm / MAXMS, 1.875 * angTo(stops[target].Q) / MAXDEG * (Math.abs(d) < 1.01 ? 1 : .8)));
         let v0 = Math.sign(vel) === Math.sign(d) ? vel : 0; v0 = Math.sign(v0) * Math.min(Math.abs(v0), MAXMS / segLen(pos), 1.4 * Math.abs(d) / T);
-        rel = { t0: t, p0: pos, p1: target, v0, T }; jump = { a: pos, b: target, q0: cam.quaternion.clone() }; }
+        rel = { t0: t, p0: pos, p1: target, v0, T }; jump = mkJump(target); }
       const u = clamp((t - rel.t0) / (rel.T * 1000), 0, 1), u3 = u * u * u, u4 = u3 * u, u5 = u4 * u;
       const h0 = 1 - 10 * u3 + 15 * u4 - 6 * u5, h1 = u - 6 * u3 + 8 * u4 - 3 * u5, h5 = 10 * u3 - 15 * u4 + 6 * u5;
       pos = u >= 1 ? target : h0 * rel.p0 + h1 * rel.T * rel.v0 + h5 * rel.p1; vel = 0;
@@ -618,7 +645,7 @@ export function mount(host, api) {
       // süre: en yüksek hız sınırı aşılmasın (yavaş başlayıp biten geçişte tepe hız ortalamanın 1,5 katı); çok uzun yolda en fazla 4,5 sn
       if (!tw || tw.to !== target) { const L = pathLen(pos, target);
         tw = { from: pos, to: target, t0: t, dur: reduce ? 1 : clamp(Math.max(1500, 1.57 * L / MAXMS * 1000, 1.57 * angTo(stops[target].Q) / MAXDEG * 1000), 1400, 3800) };
-        jump = { a: pos, b: target, q0: cam.quaternion.clone() }; } // her geçiş o anki bakıştan başlar: araya dokunulsa da sıçramaz
+        jump = mkJump(target); } // her geçiş o anki bakıştan başlar: araya dokunulsa da sıçramaz
       const u = clamp((t - tw.t0) / tw.dur, 0, 1), k = (1 - Math.cos(Math.PI * u)) / 2; // yumuşak sinüs: yavaş başlar, yavaş biter, tepe hız düşük
       pos = u >= 1 ? target : tw.from + (tw.to - tw.from) * k; if (u >= 1) { tw = null; jump = null; } dirty = true; }
     if (!dragging && bt === 0 && btTo === 0 && lastStop !== target && Math.abs(pos - target) < .025 && Math.abs(vel) < .25 && Number.isInteger(target)) { lastStop = target; settle(); }
@@ -747,6 +774,7 @@ export function mount(host, api) {
     pause() { running = false; }, resume() { if (running || bd) return; running = true; dirty = true; resize(); kick(); },
     render() { if (insp) return drawInspect(); placeCam(); renderer.render(scene, cam); },
     screenOf(k) { const st = k === stops.length ? bench : stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    look: k => stops[k]?.look?.toArray(),
     peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ fr: [+fr.toOff.toFixed(3), +fr.toBack.toFixed(3)], bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
     dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
   };
