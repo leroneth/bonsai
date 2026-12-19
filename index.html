@@ -406,7 +406,7 @@ body.g3d #app>*{pointer-events:auto}body.g3d #app>.gload,body.g3d #app>.ghint,bo
 .gtop h1,.gtop .sub{text-shadow:0 0 12px color-mix(in srgb,var(--bg) 85%,transparent),0 0 2px color-mix(in srgb,var(--bg) 70%,transparent)}
 .gtop .sub{color:var(--ink)}
 .gload{position:fixed;left:0;right:0;top:44%;text-align:center;font-family:Mincho,Georgia,serif;font-size:17px;color:var(--ink);text-shadow:0 0 10px var(--bg)}
-.gbottom{z-index:3;transform:translate3d(0,0,0);transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .4s;position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 66px);max-width:600px;margin:0 auto;padding:0 12px 8px}
+.gbottom{z-index:3;transform:translate3d(0,0,0);transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .4s;position:fixed;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;padding:0 12px}
 /* inceleme: kartlar aşağı kayıp kaybolur, ağaç kameranın önünde döner */
 body.ginspect .gbottom{transform:translate3d(0,calc(100% + 90px),0);opacity:0;pointer-events:none}
 .ghint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);transform:translate(-50%,16px);z-index:3;opacity:0;pointer-events:none;transition:opacity .4s .15s,transform .5s .15s;
@@ -419,14 +419,15 @@ body.ginspect .ghint{opacity:1;transform:translate(-50%,0)}
 .gdots.show{opacity:1;pointer-events:auto}
 .gdots button{width:8px;height:8px;padding:0;border:0;border-radius:4px;background:var(--bg);box-shadow:0 0 0 1px var(--edge);opacity:.55;transition:width .35s ease,opacity .35s ease}
 body.g3d .gdots.live button{transition:none}
-.gcards{max-height:44vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;transition:opacity .22s,transform .22s}
+.gcards{max-height:calc(44vh + env(safe-area-inset-bottom) + 74px);padding-bottom:calc(env(safe-area-inset-bottom) + 74px);box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;transition:opacity .22s,transform .22s}
 .gcards::-webkit-scrollbar{display:none}.gcards>*{margin-bottom:10px}.gcards>*:last-child{margin-bottom:0}
 .gbottom.gaway{transform:translate3d(0,calc(100% + 90px),0);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.5,0,.8,.4),opacity .3s .1s}
 .gbottom{transition:transform .65s cubic-bezier(.2,.8,.2,1),opacity .35s}
 @media (prefers-reduced-motion:reduce){.gbottom,.gbottom.gaway{transition:opacity .2s}.gbottom.gaway{transform:none}}
 /* giriş kartı yukarı kaydırılınca tüm ekran: kartlar yukarı uzar, arkadaki bahçe sisli bir örtüyle kapanır */
 .gcards{transition:opacity .22s,transform .22s,max-height .45s cubic-bezier(.2,.8,.2,1)}
-.gbottom.gexp .gcards{max-height:calc(100dvh - var(--gtb,120px) - env(safe-area-inset-bottom) - 66px - 14px)}
+.gbottom.gexp .gcards{max-height:calc(100dvh - var(--gtb,120px))}
+/* kartlar alttaki çubuğun altına kadar uzanır: çubuk yarı saydam ve bulanık, kaydırınca kartlar altından görünür (diğer sayfalar gibi) */
 .gtop,.gtest{z-index:5}
 .gveil{position:fixed;inset:0;z-index:3;background:color-mix(in srgb,var(--bg) 86%,transparent);opacity:0;pointer-events:none;transition:opacity .4s}
 .gveil.on{opacity:1;pointer-events:auto}body.g3d #app>.gveil:not(.on){pointer-events:none}
