@@ -40,7 +40,7 @@ Birim metre, 1 Blender birimi = 1 m. Başlangıç dosyasındaki `yol_egrisi` uyg
 | Kaideler arası yol mesafesi | yaklaşık 3,3 m |
 | Kaide üst yüzeyi | 0,70–0,85 m yükseklik, en az 50 × 40 cm, düz ve yatay |
 | Çelik sehpası | üst yüzey 0,60–0,65 m, yaklaşık 120 × 42 cm; yolun sırasında değil, girişte sağda (yolun başından 2,3 m, yol ortasından 1,45 m), açılış görüntüsünün sağındaki boşlukta |
-| Kamera | kaideden yol boyunca 1,5 m geride ve yolun öbür yanına 0,25 m çekilmiş; kaideye yaklaşık 45° çaprazdan bakar. 1,45 m göz yüksekliği, kaideye yatayda yaklaşık 2,3 m. Duraklar arasında yolun ilerisine bakarak döner |
+| Kamera | kaideden yol boyunca 1,5 m geride ve yolun öbür yanına 0,25 m çekilmiş; kaideye yaklaşık 45° çaprazdan bakar. 1,45 m göz yüksekliği, kaideye yatayda yaklaşık 2,3 m. Duraklar arasında bakış iki duruşun açısı arasında yumuşakça döner |
 | Açılış kamerası | girişin 4,6 m gerisinde, 1,9 m yükseklikte; ilk iki kaidenin arasına bakar (\`look\_00\`) |
 | Arka plan ağaçları | kaidenin 1–3 m arkasında, 2,5–5 m boyunda |
 | Çit / bambu | yoldan 4–5 m uzakta; sahneyi kapatır, ufku gizler. Yolun son 11 m’sinde (\`REF\_bambu\_bitis\` noktasından sonra) bambu korusu yok, çit kalır: ilerideki ev çitin üstünden görünsün |
