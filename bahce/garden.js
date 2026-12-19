@@ -39,6 +39,51 @@ function noiseCanvas(g, w, h, base, spread, scale, seed) {
   g.putImageData(img, 0, 0);
 }
 
+/* ---------- çizgi film tarzı yardımcılar: yuvarlatılmış kutu, kavisli çatı, soğan tepelik, taş fener ---------- */
+const ni = g => g.index ? g.toNonIndexed() : g;
+function lathe(pts, segs, a0 = 0, al = Math.PI * 2) { // profil sırası ne olursa olsun yüzler dışa baksın
+  let g = new THREE.LatheGeometry(pts, segs, a0, al); const p = g.attributes.position, n = g.attributes.normal; let k = 0;
+  for (let i = 1; i < p.count; i++) if (p.getY(i) > p.getY(k)) k = i;
+  if (n.getY(k) < 0) { g.dispose(); g = new THREE.LatheGeometry(pts.slice().reverse(), segs, a0, al); } return g;
+}
+const V2 = a => a.map(([x, y]) => new THREE.Vector2(Math.max(x, .0001), y));
+function rbox(w, h, d, r, seg = 2) {
+  r = Math.min(r, w / 2 - .002, h / 2 - .002, d / 2 - .002);
+  const iw = w - 2 * r, id = d - 2 * r, c = Math.min(iw, id) * .2, s = new THREE.Shape();
+  s.moveTo(-iw / 2 + c, -id / 2); s.lineTo(iw / 2 - c, -id / 2); s.quadraticCurveTo(iw / 2, -id / 2, iw / 2, -id / 2 + c); s.lineTo(iw / 2, id / 2 - c); s.quadraticCurveTo(iw / 2, id / 2, iw / 2 - c, id / 2);
+  s.lineTo(-iw / 2 + c, id / 2); s.quadraticCurveTo(-iw / 2, id / 2, -iw / 2, id / 2 - c); s.lineTo(-iw / 2, -id / 2 + c); s.quadraticCurveTo(-iw / 2, -id / 2, -iw / 2 + c, -id / 2);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, h - 2 * r), bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: seg, curveSegments: 3, steps: 1 });
+  g.rotateX(-Math.PI / 2); g.translate(0, -(h - 2 * r) / 2, 0); g.clearGroups(); return g;
+}
+// dört yüzlü, içbükey inen, köşeleri hafif kalkık çatı (R: köşeye uzaklık)
+function roofGeo(R, H, t, lift = .35) {
+  const top = []; for (let i = 0; i <= 12; i++) { const u = i / 12; top.push([R * u, H * Math.pow(1 - u, 1.7) + t * .55 * Math.pow(u, 7)]); }
+  const pts = V2([...top, [R * 1.01, t * .05], [R * .96, -t * .55], [R * .6, -t * .3], [R * .3, -t * .05], [0, 0]].reverse());
+  const sides = []; for (let k = 0; k < 4; k++) sides.push(ni(new THREE.LatheGeometry(pts, 1, Math.PI / 4 + k * Math.PI / 2, Math.PI / 2)));
+  const g = THREE.mergeGeometries(sides), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), rho = Math.hypot(x, z), c = Math.pow(Math.abs(Math.sin(2 * Math.atan2(z, x))), 3); p.setY(i, p.getY(i) + H * lift * c * Math.pow(rho / R, 4)); }
+  g.computeVertexNormals(); return g;
+}
+const onionGeo = (r, h) => lathe(V2([[0, 0], [r * .42, 0], [r * .46, h * .12], [r * .4, h * .2], [r * .82, h * .36], [r, h * .55], [r * .8, h * .76], [r * .34, h * .92], [r * .08, h * .99], [0, h]]), 14);
+// taş fener (kasuga tarzı, sevimli oranlar): S=1 iken ~1,77 m; taş, cam ve kar parçaları ayrı döner
+function toroParts(S) {
+  const st = [], gl = [], sn = [], P = (g, y) => { g = ni(g); g.scale(S, S, S); g.translate(0, y * S, 0); return g; };
+  st.push(P(rbox(.62, .2, .62, .05), .1), P(rbox(.46, .08, .46, .03), .24), P(rbox(.26, .6, .26, .045), .58), P(rbox(.6, .14, .6, .045), .95));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) st.push(P(ni(rbox(.075, .3, .075, .018)).translate(x * .175, 0, z * .175), 1.17));
+  st.push(P(rbox(.44, .045, .44, .015), 1.04), P(rbox(.44, .045, .44, .015), 1.3));
+  gl.push(P(new THREE.BoxGeometry(.37, .23, .37), 1.17));
+  st.push(P(roofGeo(.6, .22, .05), 1.33), P(rbox(.1, .05, .1, .015), 1.56), P(onionGeo(.085, .19), 1.58));
+  sn.push(P(roofGeo(.55, .22, .03, .3), 1.36), P(frameGeo(.58, .58, .44, .44, .012), 1.02));
+  return { st, gl, sn };
+}
+function frameGeo(ow, od, iw, id, h) { // kaide tablasının kenarındaki kar: ortası saksı için boş
+  const s = new THREE.Shape(); s.moveTo(-ow / 2, -od / 2); s.lineTo(ow / 2, -od / 2); s.lineTo(ow / 2, od / 2); s.lineTo(-ow / 2, od / 2); s.lineTo(-ow / 2, -od / 2);
+  const hole = new THREE.Path(); hole.moveTo(-iw / 2, -id / 2); hole.lineTo(-iw / 2, id / 2); hole.lineTo(iw / 2, id / 2); hole.lineTo(iw / 2, -id / 2); hole.lineTo(-iw / 2, -id / 2); s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .01, bevelThickness: .008, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); g.clearGroups(); return g;
+}
+// yaprak yastığının dolgusu: üstü kubbe, altı basık yumuşak öbek
+const BLOB = (() => { const g = new THREE.SphereGeometry(1, 18, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * .5); g.computeVertexNormals(); return g; })();
+
 /* ---------- güneşin konumu (NOAA yaklaşımı) ---------- */
 function sunPos(date, lat, lon) {
   const rad = Math.PI / 180, d = date / 864e5 + 2440587.5 - 2451545.0;
@@ -69,33 +114,63 @@ function leafCard(kind) {
 /* ---------- malzemeler ---------- */
 function materials(season) {
   const gravel = canvasTex(512, 512, (g, w, h) => {
-    noiseCanvas(g, w, h, [196, 190, 178], .22, 3, 11);
+    noiseCanvas(g, w, h, [232, 228, 219], .1, 3, 11); // açık, temiz çakıl
     const r = rngOf(5);
-    for (let i = 0; i < 9000; i++) { const x = r() * w, y = r() * h, s = .8 + r() * 2.2, c = 150 + r() * 95 | 0;
-      g.fillStyle = `rgba(40,35,28,.25)`; g.beginPath(); g.ellipse(x + .6, y + .8, s, s * .8, r() * 3, 0, 7); g.fill();
-      g.fillStyle = `rgb(${c},${c - 4 - r() * 10 | 0},${c - 14 - r() * 12 | 0})`; g.beginPath(); g.ellipse(x, y, s, s * .78, r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 7000; i++) { const x = r() * w, y = r() * h, s = .6 + r() * 1.5, c = 205 + r() * 45 | 0;
+      g.fillStyle = `rgba(70,62,52,.12)`; g.beginPath(); g.ellipse(x + .5, y + .7, s, s * .8, r() * 3, 0, 7); g.fill();
+      g.fillStyle = `rgb(${c},${c - 3 - r() * 6 | 0},${c - 9 - r() * 8 | 0})`; g.beginPath(); g.ellipse(x, y, s, s * .78, r() * 3, 0, 7); g.fill(); }
   }, 26);
-  const gravelN = canvasTex(256, 256, (g, w, h) => { noiseCanvas(g, w, h, [128, 128, 255], .5, 9, 3); }, 26, false);
-  const stoneMap = canvasTex(256, 256, (g, w, h) => { noiseCanvas(g, w, h, [128, 124, 116], .55, 4, 7);
-    const r = rngOf(9); for (let i = 0; i < 260; i++) { g.fillStyle = r() < .6 ? "rgba(96,110,70,.35)" : "rgba(200,196,170,.25)"; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 5, 0, 7); g.fill(); } }, 1);
+  const gravelN = canvasTex(256, 256, (g, w, h) => { noiseCanvas(g, w, h, [128, 128, 255], .3, 9, 3); }, 26, false);
+  // granit: açık sıcak gri, ince benekli (çizgi film tarzı: düşük kontrast, temiz)
+  const stoneMap = canvasTex(256, 256, (g, w, h) => { noiseCanvas(g, w, h, [212, 205, 192], .16, 4, 7);
+    const r = rngOf(9); for (let i = 0; i < 1400; i++) { g.fillStyle = r() < .55 ? "rgba(92,84,74,.28)" : "rgba(255,252,244,.45)"; g.beginPath(); g.arc(r() * w, r() * h, .5 + r() * 1.3, 0, 7); g.fill(); } }, 1);
+  const stepMap = canvasTex(256, 256, (g, w, h) => { noiseCanvas(g, w, h, [116, 106, 98], .22, 3, 13);
+    const r = rngOf(19); for (let i = 0; i < 900; i++) { g.fillStyle = r() < .5 ? "rgba(40,34,30,.3)" : "rgba(190,180,168,.35)"; g.beginPath(); g.arc(r() * w, r() * h, .6 + r() * 1.6, 0, 7); g.fill(); } }, 1);
+  // bambu: boğumlu (her karede bir boğum)
+  const bambooTex = (base, node, hi) => canvasTex(64, 128, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const r = rngOf(base.length); for (let i = 0; i < 14; i++) { g.fillStyle = r() < .5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.05)"; g.fillRect(r() * w, 0, 1 + r() * 3, h); }
+    const gr = g.createLinearGradient(0, h - 14, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.18)"); g.fillStyle = gr; g.fillRect(0, h - 14, w, 14);
+    g.fillStyle = node; g.fillRect(0, 0, w, 5); g.fillStyle = hi; g.fillRect(0, 5, w, 3); }, 1);
+  const bamPole = bambooTex("#cdb27a", "#94773f", "#e6d4a2"), bamRail = bambooTex("#c8ab70", "#8d6f3a", "#e0cc96"), bamGreen = bambooTex("#86a04c", "#5a7232", "#b0c675");
+  bamPole.repeat.set(1, 4); bamRail.repeat.set(1, 7); bamGreen.repeat.set(1, 6);
+  // ahşap tezgâh: tahta şeritleri
+  const plank = canvasTex(256, 128, (g, w, h) => { noiseCanvas(g, w, h, [150, 102, 66], .25, 3, 23); const r = rngOf(29);
+    for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(70,40,20,${.08 + r() * .12})`; g.lineWidth = 1; g.beginPath(); const y = r() * h; g.moveTo(0, y); g.bezierCurveTo(w * .3, y + (r() - .5) * 6, w * .7, y + (r() - .5) * 6, w, y); g.stroke(); }
+    g.fillStyle = "rgba(50,28,14,.55)"; for (let k = 1; k < 4; k++) g.fillRect(0, k * h / 4 - 1, w, 2); }, 1);
+  // fener camı: 3×3 kâğıt bölmeli kafes; gündüz krem kâğıt, gece bölmeler yanar
+  const grid = em => canvasTex(128, 128, (g, w, h) => { g.fillStyle = em ? "#000" : "#5a3d28"; g.fillRect(0, 0, w, h);
+    const x0 = w * .15, x1 = w * .85, y0 = h * .1, y1 = h * .9, cw = (x1 - x0) / 3, ch = (y1 - y0) / 3, b = 3;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const gr = g.createLinearGradient(0, y0 + j * ch, 0, y0 + (j + 1) * ch); gr.addColorStop(0, em ? "#fff" : "#f8e9c6"); gr.addColorStop(1, em ? "#ffe2b0" : "#efd8a8"); g.fillStyle = gr; g.fillRect(x0 + i * cw + b, y0 + j * ch + b, cw - 2 * b, ch - 2 * b); } }, 1, !em);
+  // tırmık izi: bir sırt (gölge + ışık), enine tekrar eder
+  const ridge = canvasTex(32, 4, (g, w, h) => { const im = g.createImageData(w, h); for (let x = 0; x < w; x++) { const u = (x + .5) / w, sh = Math.exp(-Math.pow((u - .3) / .11, 2)), hl = Math.exp(-Math.pow((u - .66) / .12, 2));
+      for (let y = 0; y < h; y++) { const i = (y * w + x) * 4, a = Math.max(sh * .42, hl * .6); im.data[i] = hl > sh ? 255 : 92; im.data[i + 1] = hl > sh ? 253 : 82; im.data[i + 2] = hl > sh ? 247 : 68; im.data[i + 3] = a * 255; } } g.putImageData(im, 0, 0); }, 1);
   const bark = canvasTex(64, 256, (g, w, h) => { noiseCanvas(g, w, h, [96, 78, 64], .7, 6, 21); for (let i = 0; i < 40; i++) { g.strokeStyle = "rgba(40,30,24,.35)"; g.beginPath(); const x = Math.random() * w; g.moveTo(x, 0); g.lineTo(x + (Math.random() - .5) * 8, h); g.stroke(); } }, 1);
   const mossA = canvasTex(256, 256, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.7, "rgba(255,255,255,.85)"); gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, w, h); const im = g.getImageData(0, 0, w, h); for (let i = 0; i < im.data.length; i += 4) { const x = (i / 4) % w, y = (i / 4) / w | 0; im.data[i + 3] *= clamp((fbm3(x / 22, y / 22, 3) - .32) * 3, 0, 1); } g.putImageData(im, 0, 0); }, 1, false);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h); const im = g.getImageData(0, 0, w, h); for (let i = 0; i < im.data.length; i += 4) { const x = (i / 4) % w, y = (i / 4) / w | 0; im.data[i + 3] *= clamp((fbm3(x / 18, y / 18, 3) - .44) * 9, 0, 1); } g.putImageData(im, 0, 0); }, 1, false);
   const rings = canvasTex(512, 512, (g, w, h) => { g.clearRect(0, 0, w, h); for (let r = 70; r < 250; r += 9) { g.strokeStyle = "rgba(255,252,244,.55)"; g.lineWidth = 2.2; g.beginPath(); g.arc(w / 2, h / 2 - 1.5, r, 0, 7); g.stroke(); g.strokeStyle = "rgba(60,52,40,.28)"; g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h / 2 + 1.5, r, 0, 7); g.stroke(); }
     const gr = g.createRadialGradient(w / 2, h / 2, 200, w / 2, h / 2, 256); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,1)"); g.globalCompositeOperation = "destination-out"; g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 1);
   rings.wrapS = rings.wrapT = THREE.ClampToEdgeWrapping;
   return {
     gravel: new THREE.MeshStandardMaterial({ map: gravel, normalMap: gravelN, normalScale: new THREE.Vector2(.6, .6), roughness: .95 }),
-    stone: new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xd2cbbf, roughness: .92 }),
-    stoneDark: new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xa29b90, roughness: .9 }),
+    stone: new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xf2ede6, roughness: .9 }),
+    stoneDark: new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xd6cfc4, roughness: .9 }),
+    step: new THREE.MeshStandardMaterial({ map: stepMap, vertexColors: true, roughness: .82 }),
+    blob: new THREE.MeshStandardMaterial({ roughness: .88 }),
+    mossSolid: new THREE.MeshStandardMaterial({ color: season === "winter" ? 0x84935e : 0x6f9a42, roughness: 1 }),
+    plank: new THREE.MeshStandardMaterial({ map: plank, roughness: .7 }),
+    pot: new THREE.MeshStandardMaterial({ color: 0xc0653c, roughness: .85 }),
+    potSoil: new THREE.MeshStandardMaterial({ color: 0x4a3425, roughness: 1 }),
+    lampGrid: grid(false), lampGlow: grid(true),
+    rake: new THREE.MeshStandardMaterial({ map: ridge, vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     bark: new THREE.MeshStandardMaterial({ map: bark, color: 0xd8c6b6, roughness: .95 }),
     barkDark: new THREE.MeshStandardMaterial({ map: bark, color: 0x7c6b60, roughness: .95 }),
     leaf: new THREE.MeshStandardMaterial({ roughness: .78, metalness: 0, vertexColors: false }),
     cards: Object.fromEntries(["broad", "maple", "needle", "scale"].map(k => [k, new THREE.MeshStandardMaterial({ map: leafCard(k), alphaTest: .45, side: THREE.DoubleSide, roughness: .8 })])),
-    moss: new THREE.MeshStandardMaterial({ color: season === "winter" ? 0x7d8a62 : 0x6a8a4c, alphaMap: mossA, transparent: true, opacity: .8, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }),
+    moss: new THREE.MeshStandardMaterial({ color: season === "winter" ? 0x8a9a62 : 0x76a246, alphaMap: mossA, transparent: true, opacity: .8, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }),
     rings: new THREE.MeshStandardMaterial({ map: rings, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }),
-    bamboo: new THREE.MeshStandardMaterial({ color: 0x8e9a52, roughness: .55 }),
-    bambooDry: new THREE.MeshStandardMaterial({ color: 0xb79d64, roughness: .7 }),
+    bamboo: new THREE.MeshStandardMaterial({ map: bamGreen, roughness: .5 }),
+    bambooDry: new THREE.MeshStandardMaterial({ map: bamPole, roughness: .62 }),
+    bambooRail: new THREE.MeshStandardMaterial({ map: bamRail, roughness: .62 }),
     wood: new THREE.MeshStandardMaterial({ map: bark, color: 0xc9a988, roughness: .8 }),
     soil: new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 1 }),
     snow: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: .9 }),
@@ -156,13 +231,21 @@ function makeTree(seed, o, M) {
       im.setColorAt(k, col); k++;
     }
     im.count = k; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
+    // yastık dolgusu: yaprakların altında yumuşak, dolgun bir öbek (çizgi film bulut-budama görünümü)
+    // her yastık 4 öbekten bir bulut: ortada büyük, çevresinde üç küçük; ince yastıklar da kabarık dursun
+    { const rb = rngOf(String(seed) + "b"), bm = new THREE.InstancedMesh(BLOB, M.blob, pads.length * 4), c0 = new THREE.Color(), v0 = new THREE.Vector3(); let j = 0;
+      pads.forEach((p, i) => { const ry = Math.max(p.ry * .85, p.rx * .3), a0 = rb() * 6.28;
+        for (let k = 0; k < 4; k++) { const a = a0 + k * 2.1, d = k ? p.rx * (.4 + rb() * .12) : 0, sx = k ? p.rx * (.34 + rb() * .12) : p.rx * .58, sy = k ? ry * (.7 + rb() * .2) : ry * .95;
+          v0.set(p.c.x + Math.cos(a) * d, p.c.y + ry * (k ? .02 : .12), p.c.z + Math.sin(a) * d); m4.compose(v0, q.identity(), new THREE.Vector3(sx, sy, sx)); bm.setMatrixAt(j, m4);
+          c0.copy(cols[(i + k) % cols.length]).offsetHSL(0, .06, k ? .07 : .04); bm.setColorAt(j++, c0); } });
+      bm.castShadow = bm.receiveShadow = true; bm.computeBoundingSphere(); grp.add(bm); }
     if (o.berries) { const bn = pads.length * 14, bm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd8461f, roughness: .35 }), bn); let j = 0;
       for (const p of pads) for (let i = 0; i < 14; i++) { const a = r() * 6.28; m4.compose(new THREE.Vector3(p.c.x + Math.cos(a) * p.rx * (.5 + r() * .5), p.c.y + r() * p.ry * .6, p.c.z + Math.sin(a) * p.rx * (.5 + r() * .5)), q.identity(), new THREE.Vector3(1, 1, 1).multiplyScalar(o.leafS * .28)); bm.setMatrixAt(j++, m4); }
       bm.castShadow = true;
       bm.computeBoundingSphere(); grp.add(bm); }
   }
   if (o.snow && !o.bare) { // yastıkların üstünde kar
-    for (const p of pads) { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6, 0, 6.283, 0, 1.2), M.snow); s.scale.set(p.rx * .85, p.ry * .55, p.rx * .85); s.position.copy(p.c).add(new THREE.Vector3(0, p.ry * .35, 0)); s.castShadow = true; grp.add(s); } }
+    for (const p of pads) { const ry = Math.max(p.ry * .85, p.rx * .3), s = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 6, 0, 6.283, 0, 1.2), M.snow); s.scale.set(p.rx * .76, ry * .5, p.rx * .76); s.position.copy(p.c).add(new THREE.Vector3(0, ry * .64, 0)); s.castShadow = true; grp.add(s); } }
   return grp;
 }
 
@@ -208,7 +291,7 @@ export function mount(host, api) {
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   const keyL = new THREE.DirectionalLight(0xfff6ea, 1.2); keyL.layers.set(1); scene.add(keyL, keyL.target);
   // kaide fenerleri: hepsi tek çizimde; gece bulunduğun kaidenin feneri ağacı sarı ışıkla aydınlatır
-  const lampWin = new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xffb45a, emissiveIntensity: 0, roughness: .9 });
+  const lampWin = new THREE.MeshStandardMaterial({ map: M.lampGrid, emissiveMap: M.lampGlow, emissive: 0xffb45a, emissiveIntensity: 0, roughness: .9 });
   const lampLights = Array.from({ length: 8 }, () => { const l = new THREE.PointLight(0xffb45a, 0, 4.5, 1.6); l.visible = false; l.layers.enable(1); scene.add(l); return l; });
   let lampN = 0;
   function placeLamps(list) { lampN = Math.min(list.length, lampLights.length); lampLights.forEach((l, i) => { if (i < lampN) l.position.copy(list[i]); }); applyLampLights(); }
@@ -221,12 +304,19 @@ export function mount(host, api) {
   function buildStatic() {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), M.gravel); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
     // basamak taşları (tobi-ishi): yol boyunca, hafif sağa sola
-    const stones = []; for (let s = .3; s < PL; s += .62) { const p = at(s), n = nrm(s), off = Math.sin(s * 2.1) * .12;
-      const g = displace(new THREE.CylinderGeometry(.24 + R() * .06, .27, .09, 14, 1), .03, 6, s); g.scale(1, 1, .82 + R() * .2); g.rotateY(R() * 3); g.translate(p.x + n.x * off, .035, p.z + n.z * off); stones.push(g); }
-    const sm = new THREE.Mesh(THREE.mergeGeometries(stones), M.stoneDark); sm.receiveShadow = true; sm.castShadow = true; world.add(sm);
+    // yuvarlak kenarlı, üstü düz, koyu taşlar; üst yüz açık, yanlar koyu (konum ve boyutlar eskisiyle aynı sırayla üretilir)
+    snowS = []; const stones = [], snowSt = [], rs = rngOf(77);
+    for (let s = .3; s < PL; s += .62) { const p = at(s), n = nrm(s), off = Math.sin(s * 2.1) * .12, rr = .24 + R() * .06, sz = .82 + R() * .2, ry = R() * 3;
+      const g = displace(lathe(V2([[0, -.03], [rr + .012, -.03], [rr, .05], [rr - .02, .074], [rr - .06, .085], [0, .085]]), 24), .018, 4, s);
+      g.scale(1, 1, sz); g.rotateY(ry); g.translate(p.x + n.x * off, -.005, p.z + n.z * off);
+      const pp = g.attributes.position, cc = new Float32Array(pp.count * 3); for (let i = 0; i < pp.count; i++) { const k = .62 + .38 * clamp((pp.getY(i) - .03) / .045, 0, 1); cc[i * 3] = cc[i * 3 + 1] = cc[i * 3 + 2] = k; }
+      g.setAttribute("color", new THREE.BufferAttribute(cc, 3)); stones.push(g);
+      if (rs() < .75) { const sg = ni(lathe(V2([[0, .014], [rr * .5, .012], [rr * .66, .004], [rr * .7, 0]]), 16)); sg.scale(1, 1, sz * (.7 + rs() * .3)); sg.rotateY(rs() * 6); sg.translate(p.x + n.x * off + (rs() - .5) * .06, .081, p.z + n.z * off + (rs() - .5) * .06); snowSt.push(sg); } }
+    const sm = new THREE.Mesh(THREE.mergeGeometries(stones), M.step); sm.receiveShadow = true; sm.castShadow = true; world.add(sm);
+    const ss = new THREE.Mesh(THREE.mergeGeometries(snowSt), M.snow); ss.receiveShadow = true; snowS.push(ss); world.add(ss);
     // yolun iki yanında yosun şeritleri
     const mg = []; for (let s = 0; s < PL; s += .9) for (const side of [-1, 1]) { const p = at(s), n = nrm(s); const g = new THREE.PlaneGeometry(.9 + R() * .7, .6 + R() * .5); g.rotateZ(R() * 3); g.rotateX(-Math.PI / 2); g.translate(p.x + n.x * side * (.62 + R() * .3), .004 + mg.length * .00002, p.z + n.z * side * (.62 + R() * .3)); mg.push(g); }
-    const mm = new THREE.Mesh(THREE.mergeGeometries(mg), M.moss); mm.receiveShadow = true; world.add(mm);
+    const mm = new THREE.Mesh(THREE.mergeGeometries(mg), M.moss); mm.receiveShadow = true; mm.renderOrder = 2; world.add(mm); // tırmık izinin üstünde
     // bambu çit (takegaki): yolun iki yanında, ağaçların arkasında
     const poles = [], rails = [];
     for (const side of [-1, 1]) { let prev = null;
@@ -235,22 +325,24 @@ export function mount(host, api) {
         if (prev && Math.round(s / .16) % 3 === 0) for (const y of [.4, 1.0, 1.45]) { const d = q.clone().sub(prev), L = d.length(); const rg = new THREE.CylinderGeometry(.022, .022, L * 3.1, 6); rg.rotateZ(Math.PI / 2); rg.rotateY(-Math.atan2(d.z, d.x)); rg.translate((q.x + prev.x) / 2, y, (q.z + prev.z) / 2); rails.push(rg); }
         if (Math.round(s / .16) % 3 === 0) prev = q; } }
     const fence = new THREE.Mesh(THREE.mergeGeometries(poles), M.bambooDry); fence.castShadow = fence.receiveShadow = true; world.add(fence);
-    const rail = new THREE.Mesh(THREE.mergeGeometries(rails), M.wood); world.add(rail);
+    const rail = new THREE.Mesh(THREE.mergeGeometries(rails), M.bambooRail); rail.castShadow = true; world.add(rail);
     // çitin arkasında bambu korusu; yolun son 11 m'si açık kalır, ilerideki ev görünsün
     const bn = 420, bam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .045, 1, 6), M.bamboo, bn), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < bn; i++) { const s = R() * (PL - 11), side = R() < .5 ? -1 : 1, p = at(s), n = nrm(s), off = 5.2 + R() * 4, h = 5 + R() * 4; e.set((R() - .5) * .12, 0, (R() - .5) * .12); q.setFromEuler(e);
       m4.compose(new THREE.Vector3(p.x + n.x * side * off, h / 2, p.z + n.z * side * off), q, new THREE.Vector3(1, h, 1)); bam.setMatrixAt(i, m4); }
     bam.computeBoundingSphere(); bam.castShadow = true; world.add(bam);
-    const bl = 500, bleaves = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x7f9a48, roughness: .8 }), bl);
+    const bl = 500, bleaves = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8).scale(1, 1.7, 1), new THREE.MeshStandardMaterial({ roughness: .85 }), bl), rlc = rngOf(91), lc = new THREE.Color();
     for (let i = 0; i < bl; i++) { const s = R() * (PL - 11), side = R() < .5 ? -1 : 1, p = at(s), n = nrm(s), off = 5.2 + R() * 4.5, y = 3.5 + R() * 5;
-      m4.compose(new THREE.Vector3(p.x + n.x * side * off, y, p.z + n.z * side * off), q.identity(), new THREE.Vector3(.5 + R() * .6, .25 + R() * .2, .5 + R() * .6)); bleaves.setMatrixAt(i, m4); }
+      m4.compose(new THREE.Vector3(p.x + n.x * side * off, y, p.z + n.z * side * off), q.identity(), new THREE.Vector3(.5 + R() * .6, .25 + R() * .2, .5 + R() * .6)); bleaves.setMatrixAt(i, m4);
+      lc.setHSL(.23 + rlc() * .05, .45 + rlc() * .12, .42 + rlc() * .12); bleaves.setColorAt(i, lc); }
     bleaves.computeBoundingSphere(); world.add(bleaves);
     // girişte taş fener
     // ev yolun bittiği yerin ilerisinde, girişten bakınca çitlerin arasındaki koridorun ucunda görünecek kadar sağda
     house = makeHouse(); { const pe = at(PL), te = tan(PL), ne = nrm(PL); house.position.copy(pe).addScaledVector(te, 8).addScaledVector(ne, HOUSE_SIDE); house.rotation.y = Math.atan2(-te.x, -te.z) - .25; house.scale.setScalar(1.25); world.add(house); }
     lantern = makeLantern(); const lp = at(1.2), ln = nrm(1.2); lantern.position.set(lp.x - ln.x * 1.3, 0, lp.z - ln.z * 1.3); world.add(lantern);
   }
-  let lantern, lanternLight, house; const HOUSE_SIDE = 2;
+  let lantern, lanternLight, house, snowS = [], snowD = []; const HOUSE_SIDE = 2;
+  const showSnow = () => { for (const m of snowS.concat(snowD)) m.visible = !!SKY.snowy; };
   /* Yolun sonunda, sisin içinde eski bir Japon evi (minka): taş temel, yükseltilmiş döşeme, engawa, şoji cephe, kalın saz kırma çatı.
      45–50 m uzakta durduğu için az poligon; ayrıntıyı sis ve siluet taşır. */
   function makeHouse() {
@@ -277,23 +369,38 @@ export function mount(host, api) {
     for (const x of [-2.4, 2.4]) { const gb = add(new THREE.BoxGeometry(.08, .9, 1.4), dark, x, 5.75, 0); gb.castShadow = false; }
     return g;
   }
-  function makeLantern() {
-    const g = new THREE.Group(), m = M.stone, add = (geo, y) => { const x = new THREE.Mesh(displace(geo, .008, 12, y), m); x.position.y = y; x.castShadow = x.receiveShadow = true; g.add(x); return x; };
-    add(new THREE.CylinderGeometry(.22, .26, .12, 8), .06); add(new THREE.CylinderGeometry(.07, .09, .62, 8), .43); add(new THREE.CylinderGeometry(.22, .18, .1, 6), .79);
-    const box = add(new THREE.CylinderGeometry(.16, .16, .26, 6), .97); add(new THREE.ConeGeometry(.36, .22, 6), 1.21); add(new THREE.SphereGeometry(.06, 8, 6), 1.36);
-    const win = new THREE.Mesh(new THREE.BoxGeometry(.12, .14, .34), new THREE.MeshStandardMaterial({ color: 0x1d1a16, emissive: 0xffb45a, emissiveIntensity: 0 })); win.position.y = .97; g.add(win); g.userData.win = win;
+  function makeLantern() { // girişteki büyük taş fener: kaide fenerleriyle aynı biçim, daha büyük
+    const g = new THREE.Group(), P = toroParts(.82), st = new THREE.Mesh(THREE.mergeGeometries(P.st), M.stone); st.castShadow = st.receiveShadow = true; g.add(st);
+    const win = new THREE.Mesh(THREE.mergeGeometries(P.gl), new THREE.MeshStandardMaterial({ map: M.lampGrid, emissiveMap: M.lampGlow, emissive: 0xffb45a, emissiveIntensity: 0, roughness: .9 })); g.add(win); g.userData.win = win;
+    const sn = new THREE.Mesh(THREE.mergeGeometries(P.sn), M.snow); sn.castShadow = true; g.add(sn); snowS.push(sn);
     lanternLight = new THREE.PointLight(0xffb45a, 0, 6, 2); lanternLight.position.y = .97; g.add(lanternLight);
     return g;
   }
 
+  /* Tırmık izi: yolun iki yanında yola paralel sırtlar, kaide/fener/tezgâh çevresinde iç içe halkalar.
+     Sırtın kendisi küçük, tekrar eden bir dokuda; şeritler köşe saydamlığıyla halkaların içinde kesilir (yakından da keskin). */
+  function rakeMesh(zones) {
+    const SPc = .09, D0 = .66, D1 = 4.3, NC = Math.round((D1 - D0) / SPc), S0 = -7, S1 = PL + .5, NS = Math.ceil((S1 - S0) / .1), P = [], C = [], U = [], I = [];
+    const alpha = (x, z, own) => { let a = 1; for (const zn of zones) { if (zn === own || (own && zn.R >= own.R)) continue; a = Math.min(a, clamp((Math.hypot(x - zn.c.x, z - zn.c.z) - zn.R) / .06, 0, 1)); } return a; };
+    const quads = (base, rows, cols) => { for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = base + i * (cols + 1) + j, b = a + cols + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } };
+    for (const side of [-1, 1]) { const base = P.length / 3;
+      for (let i = 0; i <= NS; i++) { const s = S0 + i * (S1 - S0) / NS, p = at(s), n = nrm(s);
+        for (let j = 0; j <= NC; j++) { const d = D0 + j * SPc, x = p.x + n.x * side * d, z = p.z + n.z * side * d; P.push(x, 0, z); U.push(j, 0); C.push(1, 1, 1, alpha(x, z, null) * clamp((D1 - d) / .4, 0, 1) * clamp((d - D0) / .05 + .2, 0, 1)); } }
+      quads(base, NS, NC); }
+    for (const zn of zones) { const nr = Math.max(1, Math.round((zn.R - zn.r0) / SPc)), na = 64, base = P.length / 3;
+      for (let i = 0; i <= nr; i++) { const rho = zn.r0 + i * (zn.R - zn.r0) / nr;
+        for (let k = 0; k <= na; k++) { const t = k / na * 6.2832, x = zn.c.x + Math.cos(t) * rho, z = zn.c.z + Math.sin(t) * rho; P.push(x, 0, z); U.push(i * (zn.R - zn.r0) / nr / SPc, 0); C.push(1, 1, 1, alpha(x, z, zn)); } }
+      quads(base, nr, na); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array(P.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I);
+    const m = new THREE.Mesh(g, M.rake); m.position.y = .0025; m.receiveShadow = true; m.renderOrder = 1; return m;
+  }
   /* duraklar: 0 giriş, sonra her ağaç bir kaide, en sonda çelik sehpası */
   function buildStops(list) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
-    stops = []; pedestals = []; bench = null; const lampStone = [], lampGlass = [], lampPos = [];
-    const addLamp = (lamp, tw, a) => { const put = (g0, y) => { g0.rotateY(a); g0.translate(lamp.x, y, lamp.z); return g0; };
-      lampStone.push(put(new THREE.BoxGeometry(.24, .06, .24), .03), put(new THREE.CylinderGeometry(.05, .06, .17, 6), .145), put(new THREE.BoxGeometry(.2, .04, .2), .25),
-        put(new THREE.BoxGeometry(.16, .15, .16), .345), put(new THREE.ConeGeometry(.2, .13, 4).rotateY(Math.PI / 4), .485), put(new THREE.SphereGeometry(.03, 6, 4), .565));
-      lampGlass.push(put(new THREE.BoxGeometry(.172, .075, .172), .345));
+    stops = []; pedestals = []; bench = null; snowD = []; const lampStone = [], lampGlass = [], lampSnow = [], lampPos = [], zones = [];
+    const addLamp = (lamp, tw, a) => { const put = g0 => { g0.rotateY(a); g0.translate(lamp.x, 0, lamp.z); return g0; }, P = toroParts(.33);
+      lampStone.push(...P.st.map(put)); lampGlass.push(...P.gl.map(put)); lampSnow.push(...P.sn.map(put)); zones.push({ c: lamp.clone(), r0: .13, R: .42 });
       lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); }; // ışık fenerin biraz üstünde, ağaca doğru
     const cut = list.find(x => x.kind === "c"); list = list.filter(x => x.kind !== "c");
     // kamera yolun ortasında yürür; her durakta yolun öbür yanına hafifçe çekilip kaideye döner
@@ -317,14 +424,16 @@ export function mount(host, api) {
         const n0 = Math.min(it.n || 3, 9); for (let k = 0; k < n0; k++) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.045, .035, .08, 10), new THREE.MeshStandardMaterial({ color: 0x9a5a3a, roughness: .9 })); pot.position.set(-.45 + k * (.9 / Math.max(1, n0 - 1)), top + .065, (k % 2 - .5) * .12); pot.castShadow = true; g.add(pot);
           const sprout = makeTree("c" + k, { h: .1, r0: .005, branches: 3, leaf: ["#6f9e4c", "#84b25a"], card: "broad", leafS: .02, perPad: 12, spread: .9, roots: 0, radial: 5 }, M); sprout.position.copy(pot.position).add(new THREE.Vector3(0, .04, 0)); g.add(sprout); }
       } else {
-        const blk = new THREE.Mesh(displace(new THREE.BoxGeometry(.46, top - .06, .46, 6, 8, 6), .035, 3.2, i * 7), M.stone); blk.position.y = (top - .06) / 2; blk.castShadow = blk.receiveShadow = true; g.add(blk);
-        const slab = new THREE.Mesh(displace(new THREE.BoxGeometry(.6, .06, .5, 6, 2, 6), .012, 5, i * 3), M.stoneDark); slab.position.y = top - .03; slab.castShadow = slab.receiveShadow = true; g.add(slab);
+        // kaide: yuvarlak kenarlı taş blok, dibinde yosun eteği, üstünde taş tabla; karda tablanın kenarı beyazlanır
+        const blk = new THREE.Mesh(displace(rbox(.46, top - .06, .46, .05), .01, 3.2, i * 7), M.stone); blk.position.y = (top - .06) / 2; blk.castShadow = blk.receiveShadow = true; g.add(blk);
+        const slab = new THREE.Mesh(displace(rbox(.62, .07, .52, .025), .006, 5, i * 3), M.stoneDark); slab.position.y = top - .035; slab.castShadow = slab.receiveShadow = true; g.add(slab);
+        const moss = new THREE.Mesh(displace(rbox(.53, .07, .53, .03), .012, 7, i * 5), M.mossSolid); moss.position.y = .03; moss.receiveShadow = true; g.add(moss);
+        const sw = new THREE.Mesh(frameGeo(.6, .5, .38, .29, .012), M.snow); sw.position.y = top - .002; sw.castShadow = true; g.add(sw); snowD.push(sw);
         var bz = makeBonsai(it.t, it.sp, season, it.phase, M);
         // görünmez dokunma hacmi: ince dalların arasına dokunmak da ağacı seçsin
         { const hit = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .75, 8), hitMat); hit.position.y = .36; hit.userData.hit = true; bz.add(hit); } bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
       }
-      // kaidenin çevresinde tırmık halkaları ve yosun
-      const rg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), M.rings); rg.rotation.x = -Math.PI / 2; rg.position.y = .003; g.add(rg);
+      zones.push({ c: ped.clone(), r0: .36, R: .98 }); // tırmık halkaları aşağıda, bütün bahçenin tırmık iziyle birlikte
       dyn.add(g);
       // arkada 1–3 metre mesafede ağaçlar: akçaağaç ve çam, mevsime göre
       for (let k = 0; k < 3; k++) {
@@ -351,18 +460,26 @@ export function mount(host, api) {
     });
     if (cut) { // aynı kaide kodu, ayrı durak
       const p = at(BS), n = nrm(BS), ped = p.clone().addScaledVector(n, BLAT), top = .62, g = new THREE.Group(); g.position.copy(ped); g.rotation.y = Math.atan2(n.x, n.z) + .12;
-      const wood = M.wood, tb = new THREE.Mesh(new THREE.BoxGeometry(1.2, .05, .42), wood); tb.position.y = top; tb.castShadow = tb.receiveShadow = true; g.add(tb);
-      for (const x of [-.52, .52]) for (const z of [-.16, .16]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.05, top, .05), wood); l.position.set(x, top / 2, z); l.castShadow = true; g.add(l); }
-      const n0 = Math.min(cut.n || 3, 9); for (let k = 0; k < n0; k++) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.045, .035, .08, 10), new THREE.MeshStandardMaterial({ color: 0x9a5a3a, roughness: .9 })); pot.position.set(-.45 + k * (.9 / Math.max(1, n0 - 1)), top + .065, (k % 2 - .5) * .12); pot.castShadow = true; g.add(pot);
+      // ahşap tezgâh: tahta tabla, kalın ayaklar, altında kuşak; saksılar kenarlı pişmiş toprak
+      const wood = M.plank, tb = new THREE.Mesh(rbox(1.2, .05, .42, .014), wood); tb.position.y = top; tb.castShadow = tb.receiveShadow = true; g.add(tb);
+      for (const x of [-.52, .52]) for (const z of [-.16, .16]) { const l = new THREE.Mesh(rbox(.056, top - .02, .056, .012), wood); l.position.set(x, (top - .02) / 2, z); l.castShadow = true; g.add(l); }
+      for (const z of [-.16, .16]) { const ap = new THREE.Mesh(rbox(1.0, .06, .026, .008), wood); ap.position.set(0, top - .06, z); ap.castShadow = true; g.add(ap); }
+      for (const x of [-.52, .52]) { const ap = new THREE.Mesh(rbox(.026, .06, .3, .008), wood); ap.position.set(x, top - .06, 0); g.add(ap); }
+      { const sn = new THREE.Mesh(rbox(1.12, .014, .36, .006), M.snow); sn.position.y = top + .027; g.add(sn); snowD.push(sn); }
+      const potG = lathe(V2([[0, -.04], [.033, -.04], [.04, .022], [.049, .026], [.049, .04], [.042, .04], [.039, .03], [0, .03]]), 16), soilG = new THREE.CircleGeometry(.038, 14).rotateX(-Math.PI / 2).translate(0, .031, 0);
+      const n0 = Math.min(cut.n || 3, 9); for (let k = 0; k < n0; k++) { const pot = new THREE.Mesh(potG, M.pot); pot.add(new THREE.Mesh(soilG, M.potSoil)); pot.position.set(-.45 + k * (.9 / Math.max(1, n0 - 1)), top + .065, (k % 2 - .5) * .12); pot.castShadow = true; g.add(pot);
         const sprout = makeTree("c" + k, { h: .1, r0: .005, branches: 3, leaf: ["#6f9e4c", "#84b25a"], card: "broad", leafS: .02, perPad: 12, spread: .9, roots: 0, radial: 5 }, M); sprout.position.copy(pot.position).add(new THREE.Vector3(0, .04, 0)); g.add(sprout); }
-      const rg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), M.rings); rg.rotation.x = -Math.PI / 2; rg.position.y = .003; g.add(rg); dyn.add(g);
+      zones.push({ c: ped.clone(), r0: .7, R: 1.12 }); dyn.add(g);
       const look = ped.clone(); look.y = top + .1;
       bench = { kind: "c", id: cut.id, s: bCamS, lat: -.3, y: 1.4, look, ped, g, bz: null };
       // tezgâhın feneri: kameraya yakın ucunda, yol tarafında (tezgâha düşen sarı ışığın kaynağı)
       const bl = ped.clone().addScaledVector(tan(BS), -.95).addScaledVector(n, -.3); bl.y = 0; addLamp(bl, ped, .4);
       lampPos.unshift(lampPos.pop()); // girişten görünen ilk fenerler önce ışık alsın
     }
-    if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin); a.castShadow = a.receiveShadow = true; dyn.add(a, b); }
+    if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin), c = new THREE.Mesh(THREE.mergeGeometries(lampSnow), M.snow);
+      a.castShadow = a.receiveShadow = true; c.castShadow = true; dyn.add(a, b, c); snowD.push(c); }
+    if (lantern) zones.push({ c: lantern.position.clone(), r0: .3, R: .72 });
+    dyn.add(rakeMesh(zones)); showSnow();
     placeLamps(lampPos);
     if (stops.length > 1) { const p1 = stops[1].ped, p2 = (stops[2] || stops[1]).ped, L = stops[0].look; L.set(p1.x * .6 + p2.x * .4, .6, p1.z * .6 + p2.z * .4); }
     buildCamPath();
@@ -437,7 +554,7 @@ export function mount(host, api) {
     stars.material.opacity = SKY.night ? 1 - SKY.cloud : 0; moon.material.opacity = SKY.night ? 1 - SKY.cloud * .8 : 0;
     moon.position.set(-60, 120, -180); moon.lookAt(0, 0, 0);
     renderer.toneMappingExposure = SKY.night ? 1.12 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud); SKY.expBase = renderer.toneMappingExposure;
-    lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; applyLampLights();
+    showSnow(); lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; applyLampLights();
     // incelemede ağaca vuran ışık o anki ışığa uysun: gece fener sarısı, gündüz güneşin rengi
     if (lanternLight.intensity) { keyL.color.set(0xffb45a); keyL.intensity = 1.1; } else { keyL.color.copy(sunL.color); keyL.intensity = .5 + .25 * sunL.intensity; }
     if (house) { const sj = house.userData.shoji, lit = !!lanternLight.intensity; // gece şoji içeriden yanar, sisin arkasında kaybolmaz
