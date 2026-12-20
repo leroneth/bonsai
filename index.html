@@ -779,7 +779,7 @@ function nights() {
   return out;
 }
 function wd(key, ds) { const d = st.weather?.d; if (!d) return null; const i = d.time.indexOf(ds); return i < 0 ? null : d[key][i]; }
-function demand(t, sp, ds) { if (t.place === "in") return 1.0 * factor(t, sp, ds); let e = wd("et0_fao_evapotranspiration", ds); if (e == null) return null; if (t.place === "balcony") e *= .75; return e * factor(t, sp, ds); }
+function demand(t, sp, ds) { if (t.place === "in") return 1.0 * factor(t, sp, ds); let e = wd("et0_fao_evapotranspiration", ds); if (e == null) return null; if (t.place === "balcony") e *= .75; if (t.place === "prot") e *= .5; return e * factor(t, sp, ds); }
 function thr(t) { const a = (t.learn || []).slice(-8); if (!a.length) return DEF_THR; const v = a.length < 3 ? [...a, DEF_THR, DEF_THR].slice(0, 3) : a; const s = [...v].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
 function hourOf(ts) { if (!ts) return 12; const d = new Date(ts); return d.getHours() + d.getMinutes() / 60; }
 function waterStatus(t) {
@@ -828,25 +828,32 @@ function addLog(t, o) { t.logs = t.logs || []; const now = new Date(); const d =
 
 /* ---------- uyarılar ve görevler ---------- */
 function alerts() {
-  const out = [], frost = [], d = st.weather?.d; const td = today();
+  const out = [], frost = [], mild = [], d = st.weather?.d; const td = today();
   for (const t of st.trees) { const sp = SPM[t.sp]; if (!sp) continue;
     if (sp.place === "out" && t.place === "in") out.push({ c: "clay", i: "warn", h: `${esc(t.name)} içeride`, p: `${esc(spS(sp))} dış mekân ağacı: dışarıda gelişir, içeride ancak bir süre dayanır. Kışın soğuklanması gerekir.${sp.id.includes("juniper") ? " Ölü ardıç aylarca yeşil kalabilir; içerideyken iyi görünmesi aldatıcı." : ""}` });
     if (t.place === "balcony" && sp.place !== "in" && !t.balconyOk) out.push({ c: "sun", i: "sun", h: `${esc(t.name)} balkonda`, p: "Üstü kapalı balkonlar çoğu zaman yeterince ışık almaz. Günde en az birkaç saat doğrudan güneş alıyorsa sorun yok.", k: "balc", t });
     if (!d) continue;
     const i0 = d.time.indexOf(td);
-    if (i0 >= 0 && t.place !== "in") for (const n of nights()) if (n.v != null && n.v < sp.minC) { frost.push({ t, sp, i: n.i, mn: n.v, when: n.label }); break; } }
+    const buf = t.place === "prot" ? PROT_BUF : 0;
+    if (i0 >= 0 && t.place !== "in") for (const n of nights()) if (n.v != null && n.v + buf < sp.minC) { frost.push({ t, sp, i: n.i, mn: n.v, when: n.label, prot: !!buf }); break; }
+    // korumadaki ağaç: önümüzdeki geceler eşiğin rahatça üstündeyse dışarı çıkabilir (fazla kalırsa erken uyanır)
+    if (t.place === "prot" && !t.protKeep && i0 >= 0) { const ns = nights().filter(n => n.v != null); if (ns.length >= 3 && ns.every(n => n.v >= sp.minC + 3)) mild.push(t); } }
+  if (mild.length) out.push({ c: "moss", i: "leaf", h: "Soğuk geçti", p: `${mild.map(t => esc(t.name)).join(", ")} korumadan çıkabilir. Kış uykusundaki ağaç soğuk ve ışık ister; kapalı yerde fazla kalırsa erken uyanır.`,
+    b: [["Çıkardım", "unprot", mild], ["Korumada kalsın", "protkeep", mild]] });
   const fg = {}; frost.forEach(f => (fg[f.i] = fg[f.i] || []).push(f));
-  Object.values(fg).forEach(g => { const tro = g.filter(f => f.sp.group === "tro"), tem = g.filter(f => f.sp.group !== "tro");
-    const names = a => a.map(f => `${esc(f.t.name)} (${T(f.sp.minC)}°C)`).join(", ");
-    out.push({ c: "frost", i: "snow", h: `${g[0].when} ${T(Math.min(...g.map(f => f.mn)))}°C`, p: `${tem.length ? `Koruma eşiğinin altında: ${names(tem)}. Saksıyı rüzgârsız bir köşeye al, yere indir, saksının etrafını sar ya da toprağa göm; soğuk ama donmayan bir yer de olur. Isıtılan bir odaya alma.` : ""}${tro.length ? ` İçeri al: ${names(tro)}.` : ""}` }); });
+  Object.values(fg).forEach(g => { const pr = g.filter(f => f.prot), o = g.filter(f => !f.prot), tro = o.filter(f => f.sp.group === "tro"), tem = o.filter(f => f.sp.group !== "tro");
+    const names = a => a.map(f => `${esc(f.t.name)} (${T(f.sp.minC)}°C)`).join(", "), b = [];
+    if (tem.length) b.push(["Korumaya aldım", "prot", tem.map(f => f.t)]); const inn = tro.concat(pr); if (inn.length) b.push(["İçeri aldım", "protin", inn.map(f => f.t)]);
+    out.push({ c: "frost", i: "snow", h: `${g[0].when} ${T(Math.min(...g.map(f => f.mn)))}°C`, b, p: [tem.length ? `Koruma eşiğinin altında: ${names(tem)}. Saksıyı rüzgârsız bir köşeye al, yere indir, saksının etrafını sar ya da toprağa göm; ısıtılmayan bir sera, soğuk kasa ya da garaj da olur. Isıtılan bir odaya alma.` : "",
+      tro.length ? `İçeri al: ${names(tro)}.` : "", pr.length ? `Korumada bile sınırda: ${names(pr)}. Saksıyı sar, kapıyı kapalı tut; gerekirse don koruma örtüsü.` : ""].filter(Boolean).join(" ") }); });
   if (d) { const i0 = d.time.indexOf(td);
     if (i0 >= 0) { const hot = []; for (let i = i0; i < Math.min(d.time.length, i0 + 3); i++) if (d.temperature_2m_max[i] >= 32) hot.push(i);
       if (hot.length && st.trees.some(t => t.place !== "in")) { const mx = Math.round(Math.max(...hot.map(i => d.temperature_2m_max[i])));
         const maples = st.trees.filter(t => ["trident", "jmaple", "beech", "satsuki", "hinoki"].includes(t.sp) && t.place !== "in").map(t => esc(t.name));
         out.push({ c: "sun", i: "sun", h: `Sıcak geliyor: ${mx}°C`, p: `Sabah ve öğleden sonra kontrol et.${maples.length ? ` ${maples.join(", ")} için öğleden sonra gölge yaprak yanığını önler.` : ""}` }); }
-      const w = d.wind_speed_10m_max[i0]; if (w >= 40 && st.trees.some(t => t.place !== "in")) { const fresh = st.trees.filter(t => t.repot && daysBetween(t.repot, td) <= 21).map(t => esc(t.name));
+      const w = d.wind_speed_10m_max[i0]; if (w >= 40 && st.trees.some(outside)) { const fresh = st.trees.filter(t => outside(t) && t.repot && daysBetween(t.repot, td) <= 21).map(t => esc(t.name));
         out.push({ c: "sun", i: "wind", h: `Rüzgârlı: ${Math.round(w)} km/sa`, p: `Rüzgâr saksıyı hızla kurutur, öğleden sonra yine bak.${fresh.length ? ` ${fresh.join(", ")} yeni saksılandı: rüzgârsız bir yere al.` : ""}` }); }
-      const cur = st.weather.cur?.temperature_2m; if (cur != null && cur <= 0 && st.trees.some(t => t.place !== "in")) out.push({ c: "frost", i: "snow", h: "Şu an donda", p: "Donmuş toprağı sulama; sıcaklık sıfırın üstüne çıkıp toprak çözülünce kontrol et." });
+      const cur = st.weather.cur?.temperature_2m; if (cur != null && cur <= 0 && st.trees.some(outside)) out.push({ c: "frost", i: "snow", h: "Şu an donda", p: "Donmuş toprağı sulama; sıcaklık sıfırın üstüne çıkıp toprak çözülünce kontrol et." });
     } }
   return out;
 }
@@ -996,7 +1003,7 @@ function cardsHtml(L, k) {
   const it = L[k - 1]; if (!it) return "";
   if (it.kind === "c") return `<div class="card"><div class="gname"><b>Çelikler</b></div>${st.cuttings.filter(c => cAlive(c) > 0).map(c => cutRow(c)).join("")}</div>`;
   const t = it.t, sp = it.sp, tasks = tasksFor(t).filter(x => x.s !== "info");
-  return `<div class="card"><div class="gname"><b>${esc(t.name)}</b><span>${sp ? esc(sp.tr) : ""}</span><a href="#agac-${t.id}">Ayrıntılar</a></div>${waterRow(t)}</div>`
+  return `<div class="card"><div class="gname"><b>${esc(t.name)}</b><span>${sp ? esc(sp.tr) : ""}${t.place === "prot" ? " · Korumada" : ""}</span><a href="#agac-${t.id}">Ayrıntılar</a></div>${waterRow(t)}</div>`
     + (tasks.length ? `<div class="card">${tasks.map(x => taskRow({ ...x, t })).join("")}</div>` : "");
 }
 /* Bir durağın kartlarını gizlice çizip yüksekliğini ölçer: kamera daha yola çıkarken o ağacın doğru kadrajını bilir */
@@ -1065,7 +1072,7 @@ function gEntrance(L) {
   let h = "";
   if (s.lat == null || !st.trees.length) h += onboarding();
   h += `<div class="card gsum"><h2>${head}</h2><p class="small muted" style="margin:4px 0 0">${sub}</p>${c.temperature_2m != null ? `<p class="tiny muted" style="margin:8px 0 0">${T(c.temperature_2m)}° şimdi · ${nw(`rüzgâr ${Math.round(c.wind_speed_10m ?? 0)} km/sa`)}</p>` : ""}<p class="tiny gswipe">Ağaçlarını görmek için bahçeyi sola kaydır, ekranın kenarına ya da bir ağaca dokun.${L.some(x => x.kind === "c") ? " Çeliklerin sağdaki tezgâhta." : ""}</p></div>`;
-  h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${a.k === "balc" ? `<button class="btn ghost" style="margin-top:8px;min-height:36px" data-balc="${a.t.id}">Güneş alıyor, gizle</button>` : ""}</div></div>`).join("");
+  h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${alBtns(a)}</div></div>`).join("");
   if (st.trees.length) {
     const wo = t => { const w = waterStatus(t); return (w.last && w.last.d === today()) || w.checkedToday ? 3.5 : WORDER[w.state]; };
     let sorted = [...st.trees].sort((a, b) => wo(a) - wo(b));
@@ -1103,7 +1110,7 @@ function weekStrip() {
   const d = st.weather?.d; if (!d) return ""; const i0 = d.time.indexOf(today()); if (i0 < 0) return "";
   const idx = []; for (let i = i0; i < Math.min(d.time.length, i0 + 7); i++) idx.push(i);
   const lo0 = Math.min(...idx.map(i => d.temperature_2m_min[i])), hi0 = Math.max(...idx.map(i => d.temperature_2m_max[i]));
-  const outs = st.trees.filter(t => t.place !== "in" && SPM[t.sp]); const sens = outs.length ? Math.max(...outs.map(t => SPM[t.sp].minC)) : null;
+  const outs = st.trees.filter(t => outside(t) && SPM[t.sp]); const sens = outs.length ? Math.max(...outs.map(t => SPM[t.sp].minC)) : null;
   const showT = sens != null && sens > lo0 - 6;
   const lo = Math.min(lo0, showT ? sens : lo0) - 2, hi = hi0 + 2, y = v => (hi - v) / (hi - lo) * 100;
   const cols = idx.map(i => { const mx = d.temperature_2m_max[i], mn = d.temperature_2m_min[i], r = d.precipitation_sum[i];
@@ -1149,7 +1156,7 @@ function viewToday(app) {
     const tag = mood === "wfrost" ? `<span class="wtag">${ic("snow")}Don gecesi</span>` : mood === "whot" ? `<span class="wtag">${ic("sun")}Sıcak gün</span>` : "";
     h += `<div class="card wcard ${mood}">${tag}<div class="now"><b>${c.temperature_2m != null ? T(c.temperature_2m) + "°" : "—"}</b><span class="muted small">şimdi · ${nw(`rüzgâr ${c.wind_speed_10m != null ? Math.round(c.wind_speed_10m) : "—"} km/sa`)} · ${nw(`buharlaşma ${wd("et0_fao_evapotranspiration", today())?.toFixed(1).replace(".", ",") ?? "—"} mm`)}</span></div>${weekStrip()}</div>`; }
   else if (s.lat != null) h += wErr ? `<div class="card"><div class="row"><span class="grow small">Hava durumu alınamadı. İnternet bağlantını kontrol et; bu arada toprağı parmakla kontrol et.</span><button class="btn" id="wretry">Tekrar dene</button></div></div>` : `<div class="card muted small">Hava durumu alınıyor…</div>`;
-  if (al.length) h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${a.k === "balc" ? `<button class="btn ghost" style="margin-top:8px;min-height:36px" data-balc="${a.t.id}">Güneş alıyor, gizle</button>` : ""}</div></div>`).join("");
+  if (al.length) h += al.map(a => `<div class="al ${a.c}">${ic(a.i)}<div class="grow"><b>${a.h}</b><p>${a.p}</p>${alBtns(a)}</div></div>`).join("");
   if (st.trees.length) {
     // Aynı ekranda yeniden çizerken sıra sabit kalsın: suladığın ağaç listenin sonuna zıplamasın
     const wo = t => { const w = waterStatus(t); return (w.last && w.last.d === today()) || w.checkedToday ? 3.5 : WORDER[w.state]; };
@@ -1167,6 +1174,10 @@ function viewToday(app) {
   h += `<p class="rulef"><b>Günün kuralı:</b> ${r.t}. ${r.d}</p>`;
   app.innerHTML = h; fillCovers(); bindToday(); bindCutRows();
 }
+function alBtns(a) {
+  const b = a.k === "balc" ? [["Güneş alıyor, gizle", "balc", [a.t]]] : a.b || []; if (!b.length) return "";
+  return `<div class="btns" style="margin-top:8px;gap:8px">${b.map(([l, k, ts]) => `<button class="btn ghost" style="min-height:36px" data-alb="${k}" data-ids="${ts.map(t => t.id).join(",")}">${l}</button>`).join("")}</div>`;
+}
 function taskRow(x) { return `<div class="task ${x.s}" data-tid="${x.t.id}"><div class="ti">${ic(x.i)}</div><div class="grow"><b>${esc(x.t.name)} · ${x.h}</b>${x.p ? `<p>${x.p}</p>` : ""}${x.wire ? `<div class="btns eq" style="margin-top:8px"><button class="btn" style="min-height:36px" data-wc="${x.t.id}">Kontrol ettim</button><button class="btn ghost" style="min-height:36px" data-uw="${x.t.id}|${x.wire}">Söktüm</button></div>` : ""}</div></div>`; }
 function bindToday() {
   document.querySelectorAll("[data-w]").forEach(b => { const t = tree(b.dataset.w);
@@ -1174,7 +1185,14 @@ function bindToday() {
       e => pressFx(b, "Baktın", () => { const u = snapUndo(t); logWater(t, "check"); toast(`${t.name}: baktın, gerek yoktu`, u); doneRoute(t.id, b); }, e)); });
   document.querySelectorAll("[data-wc]").forEach(b => b.onclick = e => pressFx(b, "Baktım", () => { const t = tree(b.dataset.wc), u = snapUndo(t); addLog(t, { type: "wirecheck" }); toast("Tel kontrolü kaydedildi", u); route(); }, e));
   document.querySelectorAll("[data-uw]").forEach(b => b.onclick = () => { const [id, w] = b.dataset.uw.split("|"), t = tree(id), u = snapUndo(t); addLog(t, { type: "unwire", wire: w }); toast("Tel söküldü", u); route(); });
-  document.querySelectorAll("[data-balc]").forEach(b => b.onclick = () => { tree(b.dataset.balc).balconyOk = true; save(); route(); });
+  document.querySelectorAll("[data-alb]").forEach(b => b.onclick = () => { const ts = b.dataset.ids.split(",").map(tree).filter(Boolean), k = b.dataset.alb;
+    const prev = ts.map(t => ({ t, place: t.place, prevPlace: t.prevPlace, protKeep: t.protKeep, balconyOk: t.balconyOk }));
+    ts.forEach(t => { if (k === "balc") t.balconyOk = true;
+      if (k === "prot" || k === "protin") { if (t.place !== "prot" && t.place !== "in") t.prevPlace = t.place; t.place = k === "prot" ? "prot" : "in"; t.protKeep = false; }
+      if (k === "unprot") { t.place = t.prevPlace || "out"; delete t.prevPlace; }
+      if (k === "protkeep") t.protKeep = true; });
+    save(); route(); if (k !== "balc") toast(k === "prot" ? "Korumada olarak işaretlendi" : k === "protin" ? "İçeride olarak işaretlendi" : k === "unprot" ? "Dışarıda olarak işaretlendi" : "Korumada kalıyor",
+      () => { prev.forEach(o => { o.t.place = o.place; o.t.prevPlace = o.prevPlace; o.t.protKeep = o.protKeep; o.t.balconyOk = o.balconyOk; }); save(); }); });
   const ob = $("#obadd"); if (ob) ob.onclick = () => { const now = today(); [["trident", "Trident"], ["pyracantha", "Pyracantha"], ["juniper", "Ardıç"]].forEach(([sp, n]) => st.trees.push(newTree(sp, n))); save(); toast("3 ağaç eklendi"); goH("#agaclar"); };
   const oc = $("#obcity"); if (oc) oc.onclick = () => openLocation();
   const wr = $("#wretry"); if (wr) wr.onclick = () => refresh(true);
@@ -1190,7 +1208,7 @@ function onboarding() {
 const spS = sp => sp ? sp.tr.split(" (")[0] : "?";
 const subName = t => { const n = spS(SPM[t.sp]); return n.toLocaleLowerCase("tr") === t.name.trim().toLocaleLowerCase("tr") ? "" : n; };
 const tree = id => st.trees.find(t => t.id === id);
-const PLACE = { out: "Dış mekân", balcony: "Balkon", in: "İç mekân" }, POT = { s: "Küçük / sığ", m: "Orta", l: "Büyük / eğitim saksısı" }, SOIL = { inorganic: "İnorganik bonsai karışımı", mixed: "Karışık", organic: "Organik / saksı toprağı" };
+const PLACE = { out: "Dış mekân", balcony: "Balkon", prot: "Korumada", in: "İç mekân" }, PROT_BUF = 4 /* ısıtılmayan sera, soğuk kasa, garaj: dışarıdan kabaca bu kadar sıcak */, outside = t => t.place === "out" || t.place === "balcony", POT = { s: "Küçük / sığ", m: "Orta", l: "Büyük / eğitim saksısı" }, SOIL = { inorganic: "İnorganik bonsai karışımı", mixed: "Karışık", organic: "Organik / saksı toprağı" };
 function newTree(sp, name) { const s = SPM[sp]; return { id: uid(), name: name || s.tr, sp, place: s.place === "in" ? "in" : "out", pot: "m", soil: "inorganic", health: "ok", acq: "", repot: "", logs: [], wires: [], learn: [], notes: "" }; }
 function viewTrees(app) {
   let h = `<div class="top"><div><h1>Ağaçlar</h1><div class="sub">${st.trees.length} ağaç</div></div><button class="iconbtn" id="add" aria-label="Ağaç ekle">${ic("plus")}</button></div>`;
@@ -1224,24 +1242,52 @@ function bindSpField(f, onPick) {
   bindPicker(sp => { f.sp = sp; $("#spbtn").classList.remove("need"); label(); toggle(false); onPick && onPick(sp); });
   return toggle;
 }
+/* Kayıtta boş bırakılan bilgiler: işe yaradıkları anda sorulur (saksı ve toprak sulamayı etkiler, son saksı değişimi saksı mevsiminde) */
+function askList(t, sp) {
+  const u = t.unk || [], m = new Date().getMonth() + 1, a = [];
+  if (u.includes("pot")) a.push(["pot", "Saksı ne büyüklükte?", { s: "Küçük", m: "Orta", l: "Büyük" }]);
+  if (u.includes("soil")) a.push(["soil", "Toprağı ne?", { inorganic: "Bonsai karışımı", mixed: "Karışık", organic: "Saksı toprağı" }]);
+  if (u.includes("repot") && sp?.cal?.repot && sp.cal.repot.some(x => x === m || x === m % 12 + 1)) a.push(["repot", "En son ne zaman saksı değiştirdin?", null]);
+  return a;
+}
+function askCard(t, sp) {
+  const a = askList(t, sp); if (!a.length) return "";
+  const why = a.some(x => x[0] !== "repot") ? "Sulama önerisi buna göre ayarlanır." : "Saksı değişimi zamanı geliyor; buna göre öneririm.";
+  return `<div class="card"><h2>Birkaç bilgi</h2><p class="tiny muted" style="margin:-4px 0 4px">${why}</p>${a.map(([k, q, o]) => `<label class="f">${q}</label>${o
+    ? `<div class="seg">${Object.entries(o).map(([v, l]) => `<button type="button" data-ask="${k}" data-v="${v}">${l}</button>`).join("")}</div>`
+    : `<div class="row" style="gap:8px"><input type="month" id="askrp" max="${today().slice(0, 7)}" style="flex:1"><button type="button" class="btn" data-ask="repot" data-v="">Bilmiyorum</button></div>`}`).join("")}</div>`;
+}
+function bindAsk(t) {
+  const done = k => { t.unk = (t.unk || []).filter(x => x !== k); save(); route(); };
+  document.querySelectorAll("[data-ask]").forEach(b => b.onclick = () => { const k = b.dataset.ask; if (k !== "repot") t[k] = b.dataset.v; done(k); });
+  const rp = $("#askrp"); if (rp) rp.onchange = () => { if (rp.value) { t.repot = rp.value + "-15"; done("repot"); } };
+}
 function editTree(id, presetSp) {
   const t0 = id ? tree(id) : null; const f = t0 ? { ...t0 } : newTree(presetSp || "trident", ""); if (!t0) { f.name = ""; if (!presetSp) f.sp = null; }
+  /* Yalnızca tür ve yer gerekli; gerisi isteğe bağlı. Boş bırakılanlar zamanı gelince ağacın sayfasında sorulur. */
+  const touched = new Set(), openMore = !!t0;
   sheet(`${sh(t0 ? "Ağacı düzenle" : "Yeni ağaç")}
-    <label class="f" for="tn">Adı</label><input type="text" id="tn" maxlength="40" value="${esc(f.name)}" placeholder="Örn. Trident, Büyük ardıç">
     <label class="f">Tür</label>${spField(f.sp)}
-    <label class="f">Nerede duruyor?</label>${segH("place", { out: "Dışarıda", balcony: "Balkon", in: "İçeride" }, f.place)}
+    <label class="f">Nerede duruyor?</label>${segH("place", { out: "Dışarıda", balcony: "Balkon", prot: "Korumada", in: "İçeride" }, f.place)}
     <p class="tiny muted" id="plw" style="margin:6px 2px 0"></p>
+    <label class="f" for="tn">Adı <span class="muted" style="font-weight:500">· isteğe bağlı</span></label><input type="text" id="tn" maxlength="40" value="${esc(f.name)}" placeholder="Örn. Trident, Büyük ardıç">
+    <button type="button" class="btn ghost" id="tmore" style="width:100%;margin-top:14px"${openMore ? " hidden" : ""}>Daha fazla bilgi · isteğe bağlı</button>
+    <div id="tmorebox"${openMore ? "" : " hidden"}>${t0 ? "" : `<p class="tiny muted" style="margin:12px 2px 0">Boş bıraktıklarını, işe yarayacakları zaman ağacın sayfasında sorarım.</p>`}
     <label class="f">Saksı</label>${segH("pot", { s: "Küçük", m: "Orta", l: "Büyük" }, f.pot)}
     <label class="f">Toprak</label>${segH("soil", { inorganic: "Bonsai karışımı", mixed: "Karışık", organic: "Saksı toprağı" }, f.soil)}
     <label class="f">Sağlık</label>${segH("health", { ok: "İyi", weak: "Zayıf / hasta" }, f.health)}
     <label class="f" for="ta">Ne zamandır sende?</label><input type="date" id="ta" value="${esc(f.acq)}">
     <label class="f" for="tr">Son saksı değişimi</label><input type="month" id="tr" value="${esc((f.repot || "").slice(0, 7))}">
-    <label class="f" for="tno">Notlar</label><textarea id="tno" placeholder="Nereden aldın, hedeflediğin stil…">${esc(f.notes)}</textarea>
+    <label class="f" for="tno">Notlar</label><textarea id="tno" placeholder="Nereden aldın, hedeflediğin stil…">${esc(f.notes)}</textarea></div>
     <div class="btns eq" style="margin-top:16px"><button class="btn pri" id="tsv">Kaydet</button>${t0 ? `<button class="btn warn" id="tdel">Sil</button>` : ""}</div>`);
   const toggleSp = bindSpField(f, sp => { if (!t0 && !$("#tn").value) $("#tn").placeholder = spS(SPM[sp]); plw(); });
-  const plw = () => { const sp = SPM[f.sp]; if (!sp) { $("#plw").textContent = ""; return; } $("#plw").textContent = sp.place === "out" && f.place === "in" ? "Bu tür dışarıda yaşar; içeride zamanla zayıflar ve ölür." : sp.place === "in" && f.place !== "in" ? `Tropikal: geceler ${T(sp.minC)}°C altına inince içeri al.` : f.place === "balcony" ? "Üstü kapalı balkonlar çoğu zaman az ışık alır." : ""; };
+  const plw = () => { const sp = SPM[f.sp]; if (!sp) { $("#plw").textContent = f.place === "prot" ? "Isıtılmayan ama donmayan bir yer: sera, soğuk kasa ya da garaj." : ""; return; } $("#plw").textContent = f.place === "prot" ? (sp.group === "tro" ? `Tropikal: ısıtılmayan yer gece ${T(sp.minC)}°C altına inebilir, gerekirse içeri al.` : "Isıtılmayan ama donmayan bir yer: sera, soğuk kasa ya da garaj. Soğuk geçince dışarı çıkarmanı hatırlatırım.") : sp.place === "out" && f.place === "in" ? "Bu tür dışarıda yaşar; içeride zamanla zayıflar ve ölür." : sp.place === "in" && f.place !== "in" ? `Tropikal: geceler ${T(sp.minC)}°C altına inince içeri al.` : f.place === "balcony" ? "Üstü kapalı balkonlar çoğu zaman az ışık alır." : ""; };
   bindSegs(f); $("[data-seg=place]").addEventListener("click", plw); plw();
+  ["pot", "soil", "health"].forEach(k => $(`[data-seg=${k}]`).addEventListener("click", e => { if (e.target.closest("button")) touched.add(k); }));
+  $("#tmore").onclick = () => { $("#tmorebox").hidden = false; $("#tmore").hidden = true; };
   $("#tsv").onclick = () => { if (!SPM[f.sp]) { $("#spbtn").classList.add("need"); toggleSp(true); return toast("Önce türü seç"); } f.name = $("#tn").value.trim() || SPM[f.sp].tr.split(" (")[0]; f.acq = $("#ta").value; const r = $("#tr").value; f.repot = r ? r + "-15" : ""; f.notes = $("#tno").value;
+    if (r) touched.add("repot"); f.unk = (t0 ? t0.unk || [] : ["pot", "soil", "repot"]).filter(k => !touched.has(k));
+    if (t0 && f.place !== t0.place) { delete f.prevPlace; f.protKeep = false; }
     if (t0) Object.assign(t0, f); else st.trees.push(f); save(); closeSheet(); toast("Kaydedildi"); if (t0) route(); else goH("#agac-" + f.id); };
   if ($("#tdel")) $("#tdel").onclick = () => askConfirm(`<b>${esc(t0.name)}</b> ve tüm kayıtları, fotoğrafları silinecek. Geri alınamaz.`, "Sil", async () => { st.trees = st.trees.filter(x => x.id !== t0.id); save(); for (const p of await IDB.byTree(t0.id)) await IDB.del(p.id); goH("#agaclar"); });
 }
@@ -1303,13 +1349,13 @@ async function viewTree(id) {
   let h = `<div class="top det"><a class="iconbtn" href="#agaclar" aria-label="Geri">${ic("back")}</a><div class="grow"><h1 style="font-size:28px">${esc(t.name)}</h1><div class="sub"><a href="#tur-${sp.id}">${esc(sp.tr)}</a></div></div><button class="iconbtn" id="ted" aria-label="Düzenle">${ic("edit")}</button></div>
   ${heroH(last, photos.length, treeArt(t.sp, undefined, t))}
   <div class="btns eq" style="margin-bottom:12px"><button class="btn pri" id="tw">${ic("drop")}Suladım</button><button class="btn" id="tcam">${ic("cam")}Fotoğraf</button><button class="btn" id="tlog">${ic("plus")}Kayıt</button></div>
-  <div class="card"><h2>Durum</h2><dl class="kv">
+  ${askCard(t, sp)}<div class="card"><h2>Durum</h2><dl class="kv">
     <dt>Su</dt><dd>${ws.state === "dry" ? "Kurumuş olabilir" : ws.state === "check" ? "Kontrol zamanı" : ws.state === "wet" ? "Muhtemelen nemli" : "Bilinmiyor"}${ws.last ? ` · son sulama ${ago(ws.last.d)}` : ""}</dd>
     <dt>Ritim</dt><dd>${(t.learn || []).length ? `${t.learn.length} sulamadan öğrendi` : "Henüz öğrenmedi"} · ${nw(`son 30 günde ${n30} sulama`)}</dd>
     <dt>Yer</dt><dd>${PLACE[t.place]} · ${POT[t.pot]} saksı</dd><dt>Toprak</dt><dd>${SOIL[t.soil]}</dd>
     <dt>Sağlık</dt><dd>${t.health === "weak" ? '<span class="tag clay">zayıf: şekil işi yok</span>' : "İyi"}</dd>
     <dt>Sende</dt><dd>${t.acq ? fmtD(t.acq) + " (" + ago(t.acq) + ")" : "—"}</dd><dt>Son saksı</dt><dd>${t.repot ? fmtM(t.repot) : "—"}</dd>
-    <dt>Koruma</dt><dd>${T(sp.minC)}°C altında</dd></dl>${t.notes ? `<p class="small muted" style="margin:10px 0 0">${esc(t.notes)}</p>` : ""}</div>`;
+    <dt>Koruma</dt><dd>${t.place === "prot" ? `Korumada · dışarısı ${T(sp.minC - PROT_BUF)}°C altına inerse uyarır` : `${T(sp.minC)}°C altında`}</dd></dl>${t.notes ? `<p class="small muted" style="margin:10px 0 0">${esc(t.notes)}</p>` : ""}</div>`;
   h += seasonCard(t);
   if (tasks.length) h += `<div class="sec">${MONL[curMonth() - 1]}</div><div class="card">${tasks.map(x => taskRow({ ...x, t })).join("")}</div>`;
   if (wires.length) h += `<div class="sec">Takılı teller</div><div class="card">${wires.map(w => `<div class="task"><div class="ti">${ic("wire")}</div><div class="grow"><b>${esc(w.where || "Tel")}</b><p>${fmtD(w.d)} · ${daysBetween(w.d, today())} gün · son kontrol ${ago(w.chk || w.d)}</p></div><button class="btn ghost" style="min-height:36px" data-uw="${t.id}|${w.id}">Söktüm</button></div>`).join("")}</div>`;
@@ -1318,7 +1364,7 @@ async function viewTree(id) {
   h += `<div class="sec">Geçmiş</div><div class="card tl">${items.length ? items.map(x => x.kind === "photo" ? `<div class="tli"><span class="d">${fmtD(x.d)}</span><img alt="" src="${purl(x)}"></div>` : `<div class="tli"><span class="d">${fmtD(x.d)}</span><div class="grow"><b class="small">${LT[x.type]?.[0] || x.type}</b>${x.note ? `<div class="tiny muted">${esc(x.note)}</div>` : ""}</div><button class="x" data-el="${x.id}" aria-label="Kaydı düzenle">${ic("edit")}</button></div>`).join("") : `<p class="small muted" style="margin:0">Henüz kayıt yok.</p>`}</div>
   <div class="sec">Topluluğa sor</div><div class="card"><p class="small muted" style="margin:0 0 10px">r/Bonsai'de ilk sorulan şey konumun, ağacın geçmişi ve fotoğraf. Hepsini tek metinde hazırlar.</p><button class="btn" id="treddit">${ic("copy")}r/Bonsai sorusu hazırla</button></div>`;
   app.innerHTML = h;
-  $("#ted").onclick = () => editTree(id); $("#tlog").onclick = () => logSheet(id);
+  $("#ted").onclick = () => editTree(id); $("#tlog").onclick = () => logSheet(id); bindAsk(t);
   bindHold($("#tw"), e => pressFx($("#tw"), "Sulandı", () => { const u = snapUndo(t); logWater(t, "water"); toast("Sulandı", u); route(); }, e),
     e => pressFx($("#tw"), "Baktım", () => { const u = snapUndo(t); logWater(t, "check"); toast("Baktın, gerek yoktu", u); route(); }, e));
   $("#tcam").onclick = () => camera(t, last); if ($("#hcam")) $("#hcam").onclick = () => camera(t, last);
@@ -1411,7 +1457,7 @@ function redditPost(t) {
   const n30 = (t.logs || []).filter(l => l.type === "water" && daysBetween(l.d, td) <= 30).length;
   const txt = `Species: ${sp.en} (${sp.lat})
 Location: ${s.city || "?"}${z ? ` — approx. USDA zone ${z}` : ""}
-Kept: ${{ out: "outdoors", balcony: "on a balcony", in: "indoors" }[t.place]} | pot: ${{ s: "small/shallow", m: "medium", l: "large/training" }[t.pot]} | soil: ${{ inorganic: "inorganic bonsai mix", mixed: "mixed", organic: "organic potting soil" }[t.soil]}
+Kept: ${{ out: "outdoors", balcony: "on a balcony", prot: "in winter protection (unheated greenhouse / cold frame / garage)", in: "indoors" }[t.place]} | pot: ${{ s: "small/shallow", m: "medium", l: "large/training" }[t.pot]} | soil: ${{ inorganic: "inorganic bonsai mix", mixed: "mixed", organic: "organic potting soil" }[t.soil]}
 Owned since: ${t.acq || "?"}
 Last repot: ${t.repot ? t.repot.slice(0, 7) : "unknown"}
 Health: ${t.health === "weak" ? "struggling" : "seems fine"}
@@ -1424,7 +1470,7 @@ function sitterNote() {
   sheet(`${sh("Bakıcı notu")}<p class="small muted" style="margin:0 0 6px">Tarih değil yöntem bırak: tek bir unutulan gün yetebiliyor.</p><label class="f" for="s1">Gidiş</label><input type="date" id="s1" value="${today()}"><label class="f" for="s2">Dönüş</label><input type="date" id="s2" value="${addDays(today(), 7)}"><div class="btns eq" style="margin-top:14px"><button class="btn pri" id="sgo">Notu hazırla</button></div>`);
   $("#sgo").onclick = () => { const a = $("#s1").value, b = $("#s2").value, d = st.weather?.d; let hot = [], cold = [];
     if (d) d.time.forEach((x, i) => { if (x >= a && x <= b) { if (d.temperature_2m_max[i] >= 30) hot.push(`${fmtD(x)} (${Math.round(d.temperature_2m_max[i])}°)`); cold.push([x, d.temperature_2m_min[i]]); } });
-    const lines = st.trees.map(t => { const sp = SPM[t.sp]; const c = cold.filter(([, m]) => m < sp.minC && t.place !== "in").map(([x, m]) => `${fmtD(x)} ${T(m)}°`);
+    const lines = st.trees.map(t => { const sp = SPM[t.sp]; const c = cold.filter(([, m]) => m + (t.place === "prot" ? PROT_BUF : 0) < sp.minC && t.place !== "in").map(([x, m]) => `${fmtD(x)} ${T(m)}°`);
       return `• ${t.name} (${sp.tr.split(" (")[0]}) — ${PLACE[t.place].toLocaleLowerCase("tr")}
   ${sp.thirst === 3 ? "Kurumaya hiç gelemez; sıcak günlerde iki kez bak." : sp.thirst === 1 ? "Biraz kuruya yakın sever; ıslakken tekrar sulama." : "Toprak kuruyunca sula."}${sp.place === "out" ? " Dışarıda kalsın, içeri alma." : ""}${c.length ? `\n  Don bekleniyor: ${c.join(", ")} — saksıyı rüzgârsız köşeye al, ısıtılan odaya alma.` : ""}`; }).join("\n\n");
     const txt = `Bonsai bakım notu (${fmtD(a)} – ${fmtD(b)})
@@ -1769,7 +1815,8 @@ function pushProfile() {
     const base = { s: 1.35, m: 1, l: .75 }[t.pot || "m"] * { inorganic: 1, mixed: .9, organic: .8 }[t.soil || "inorganic"] * { 1: .8, 2: 1, 3: 1.2 }[sp.thirst];
     const dm = Array.from({ length: 12 }, (_, i) => dormant(sp, i + 1) ? (["con", "med", "evg"].includes(sp.group) ? .8 : .6) : 1);
     const wires = (t.wires || []).filter(w => !w.off).map(w => addDays(w.chk || w.d, sp.wireDays)).sort();
-    items.push({ n: t.name, k: "t", place: t.place, min: sp.minC, f: +base.toFixed(3), dm, thr: +thr(t).toFixed(2), lw: lastLog(t, "water")?.ts || null, wd: wires[0] || null, maple: MAPLE.includes(t.sp) }); }
+    const pr = t.place === "prot";
+    items.push({ n: t.name, k: "t", place: pr ? "balcony" : t.place, min: sp.minC - (pr ? PROT_BUF : 0), f: +(base * (pr ? .5 / .75 : 1)).toFixed(3), dm, thr: +thr(t).toFixed(2), lw: lastLog(t, "water")?.ts || null, wd: wires[0] || null, maple: MAPLE.includes(t.sp) }); }
   for (const c of st.cuttings || []) { const sp = SPM[c.sp]; if (!sp || !cAlive(c)) continue; const m = cMoist(c);
     const from = m.last ? m.last.ts : parseD(c.d).getTime(); items.push({ n: cName(c), k: "c", place: c.place, min: cMin(sp), cd: dstr(new Date(from + m.gap * 864e5)), dome: !!c.dome }); }
   return { lat: st.settings.lat, lon: st.settings.lon, hours: { morning: +p.morning, evening: +p.evening }, water: p.water !== false, items };
