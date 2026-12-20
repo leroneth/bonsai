@@ -338,16 +338,49 @@ function fitModel(src, m) {
   return g;
 }
 
-/* ---------- görünüm seçicisi için küçük önizleme: tek kaide, ağaç döner ---------- */
+/* ---------- tezgâh: görünüm değiştirme ekranı. Ağaç döner tabla üstünde, sera ışığında bir çalışma tezgâhında. ---------- */
+function workbench(M) {
+  const g = new THREE.Group(), add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  // tezgâh tablası ve önündeki kalın kuşak
+  add(rbox(2.6, .06, 1.2, .012), M.plank, 0, -.03, -.18); add(rbox(2.6, .12, .06, .01), M.plank, 0, -.12, .4);
+  // tel makaraları: bakır ve alüminyum
+  const spool = (col, x, z, k = 1) => { const core = new THREE.MeshStandardMaterial({ color: col, metalness: .65, roughness: .38 }), rim = new THREE.MeshStandardMaterial({ color: 0x24262a, roughness: .6 });
+    add(new THREE.CylinderGeometry(.034 * k, .034 * k, .046 * k, 24), core, x, .029 * k, z); add(new THREE.CylinderGeometry(.05 * k, .05 * k, .006, 24), rim, x, .003, z); add(new THREE.CylinderGeometry(.05 * k, .05 * k, .006, 24), rim, x, .055 * k, z); };
+  spool(0xb87333, -.48, -.12); spool(0xc9ccd0, -.37, .04, .85); spool(0xb87333, -.58, .06, .7);
+  // iç içe plastik saksı yığını
+  const pp = new THREE.MeshStandardMaterial({ color: 0x2b2d2f, roughness: .55 });
+  for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(.085, .065, .07, 24, 1, true), pp, .55 + i * .004, .035 + i * .018, -.42).material.side = THREE.DoubleSide;
+  // budama makası: iki halka sap, kısa ağız
+  const st = new THREE.MeshStandardMaterial({ color: 0x3a3c40, metalness: .7, roughness: .35 }), sc = new THREE.Group(); sc.position.set(.36, .006, .2); sc.rotation.y = -.5; g.add(sc);
+  for (const sgn of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.024, .006, 8, 20), st); h.rotation.x = Math.PI / 2; h.position.set(-.06, 0, sgn * .028); h.castShadow = true; sc.add(h);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.11, .006, .012), st); b.position.set(.02, 0, sgn * .01); b.rotation.y = sgn * .22; b.castShadow = true; sc.add(b); }
+  // arka: sera duvarı (açık panel + ince profiller), sisle yumuşar
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshBasicMaterial({ color: 0xf3f2ec })); wall.position.set(0, 1.2, -2.6); g.add(wall);
+  const fm = new THREE.MeshStandardMaterial({ color: 0x8f9696, roughness: .5, metalness: .3 });
+  for (let i = -5; i <= 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.035, 5, .035), fm); b.position.set(i * .85, 1.2, -2.55); g.add(b); }
+  for (const y of [.35, 1.25]) { const b = new THREE.Mesh(new THREE.BoxGeometry(10, .035, .035), fm); b.position.set(0, y, -2.55); g.add(b); }
+  return g;
+}
+function turntable() { // döner tabla: ahşap disk, metal göbek
+  const g = new THREE.Group(), w = new THREE.MeshStandardMaterial({ color: 0x9a6a44, roughness: .6 }), m = new THREE.MeshStandardMaterial({ color: 0x5c6066, metalness: .7, roughness: .35 });
+  const d = new THREE.Mesh(lathe(V2([[0, 0], [.2, 0], [.205, .006], [.205, .016], [.2, .022], [0, .022]]), 48), w); d.position.y = -.022; d.castShadow = d.receiveShadow = true; g.add(d);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.15, .16, .013, 40), m); b.position.y = -.0285; b.receiveShadow = true; g.add(b); return g;
+}
+/* ---------- görünüm seçicisi için önizleme ---------- */
 export function preview(host, getBlob) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y";
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .02, 20), root = new THREE.Group(); scene.add(root);
-  scene.add(new THREE.HemisphereLight(0xeef3ff, 0x8a7a62, 1.5)); const sun = new THREE.DirectionalLight(0xfff2de, 2.6); sun.position.set(1.2, 2.4, 1.6); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -.8, right: .8, top: .8, bottom: -.8, near: .2, far: 6 }); sun.shadow.bias = -.0005; scene.add(sun);
-  let M = null, season = null, cur = null, ang = .6, run = true, drag = null, tok = 0;
-  const slab = () => { const m = new THREE.Mesh(rbox(.62, .07, .52, .025), M.stoneDark); m.position.y = -.035; m.receiveShadow = true; return m; };
+  // sera ışığı: yukarıdan yumuşak, önden hafif güneş
+  scene.add(new THREE.HemisphereLight(0xf6f8ff, 0x9a8a72, 1.7)); const sun = new THREE.DirectionalLight(0xfff4e4, 2.2); sun.position.set(.9, 2.6, 1.2); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: .2, far: 6 }); sun.shadow.bias = -.0005; sun.shadow.radius = 4; scene.add(sun);
+  scene.fog = new THREE.Fog(0xf1f0ea, 2.2, 5.5); root.position.y = .035;
+  let M = null, season = null, cur = null, ang = .6, run = true, drag = null, tok = 0, bench = null, stand = null;
+  // kaskad tezgâhın altına sarkmasın: gerekirse ağacı ahşap bir stantla yükselt
+  const lift = () => { root.position.y = .035; root.updateMatrixWorld(true); const lo = new THREE.Box3().setFromObject(cur).min.y, need = lo < .005 ? .02 - lo : 0;
+    if (stand) { scene.remove(stand); stand = null; } root.position.y = .035 + need;
+    if (need > 0) { stand = new THREE.Mesh(rbox(.3, need, .3, .012), M.plank); stand.position.y = need / 2; stand.castShadow = stand.receiveShadow = true; scene.add(stand); } };
   const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 260; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   function frame() { if (!run) return; if (drag == null) ang += .004; root.rotation.y = ang; renderer.render(scene, cam); requestAnimationFrame(frame); }
   const el = renderer.domElement;
@@ -356,13 +389,13 @@ export function preview(host, getBlob) {
   const up = () => { drag = null; }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   size(); new ResizeObserver(size).observe(host); frame();
   return {
-    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); }
-      if (cur) root.remove(cur); cur = new THREE.Group(); cur.add(slab()); const bz = makeBonsai(tree, sp, season, phase, M); cur.add(bz); root.add(cur);
+    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); if (bench) scene.remove(bench); bench = workbench(M); scene.add(bench); }
+      if (cur) root.remove(cur); cur = new THREE.Group(); cur.add(turntable()); const bz = makeBonsai(tree, sp, season, phase, M); cur.add(bz); root.add(cur); lift();
       // kadraj: ağacın kutusuna göre
-      const fit = () => { const b = new THREE.Box3().setFromObject(bz).union(new THREE.Box3(new THREE.Vector3(-.2, -.03, -.2), new THREE.Vector3(.2, 0, .2))), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * .5;
+      const fit = () => { const b = new THREE.Box3().setFromObject(bz).union(new THREE.Box3(new THREE.Vector3(-.22, -.03, -.22), new THREE.Vector3(.22, .02, .22))), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * .5;
         const d = r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.02; cam.position.set(c.x, c.y + d * .28, c.z + d * .96); cam.lookAt(c.x, c.y - r * .05, c.z); };
       fit();
-      if (tree.model) loadModel(tree.model.id, getBlob, tree.model.ext).then(obj => { if (!obj || my !== tok) return; bz.clear(); bz.add(fitModel(obj, tree.model)); fit(); }).catch(() => { if (my === tok) host.dispatchEvent(new CustomEvent("modelerror")); }); },
+      if (tree.model) loadModel(tree.model.id, getBlob, tree.model.ext).then(obj => { if (!obj || my !== tok) return; bz.clear(); bz.add(fitModel(obj, tree.model)); lift(); fit(); }).catch(() => { if (my === tok) host.dispatchEvent(new CustomEvent("modelerror")); }); },
     dispose() { run = false; renderer.dispose(); renderer.forceContextLoss(); el.remove(); }
   };
 }

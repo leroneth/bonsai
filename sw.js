@@ -1,7 +1,7 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen gelir, internet yokken de açılır.
-// Sürüm: her yayında artır (bonsai-v50…). Önbellek tek ve sabit adlı: eski sürümlerin kopyaları birikmez,
+// Sürüm: her yayında artır (bonsai-v51…). Önbellek tek ve sabit adlı: eski sürümlerin kopyaları birikmez,
 // bağlantı takılınca bulunan kopya hep en son sürümdür (eskiden en eski kopya, 3D'siz uygulama, açılabiliyordu).
-const V = "bonsai-v50", C = "bonsai-cache";
+const V = "bonsai-v51", C = "bonsai-cache";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
