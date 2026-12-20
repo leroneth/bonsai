@@ -190,21 +190,43 @@ function taperTube(curve, r0, r1, segs = 10, radial = 7) {
 /* ---------- ağaç üretici: bonsai ve arka plan ağaçları aynı mantık, farklı ölçek ----------
    kind: "dec" yaprak döken, "con" iğne yapraklı yastıklar, "flw" çiçekli/meyveli, "evg" her dem yeşil
    look: { leaf:[renkler], bare, blossom:[renkler], berries } */
+/* Bonsai stilleri: gövdenin yolu, dalların gövdedeki aralığı, sayısı, boyu ve yönü. Eğilme +x yönünde; ağacın önü sonra döndürülür. */
+const P3 = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const STYLE = {
+  chokkan: { nB: 8, t: [.24, .9], tip: .22, len: t => lerp(.56, .2, t), up: t => lerp(-.12, .22, t),
+    trunk: (H, r) => [0, 1, 2, 3, 4, 5].map(i => P3((r() - .5) * H * .012 * i, H * .86 * i / 5, (r() - .5) * H * .012 * i)) },
+  shakan: { nB: 6, t: [.32, .92], len: t => lerp(.5, .24, t), up: t => lerp(-.05, .3, t),
+    trunk: (H, r) => [0, 1, 2, 3, 4, 5].map(i => { const s = i / 5; return P3(Math.sin(.5) * H * .82 * s + Math.sin(s * 3) * H * .03, Math.cos(.5) * H * .82 * s, (r() - .5) * H * .03 * s); }) },
+  hankengai: { nB: 6, t: [.32, 1], len: t => lerp(.4, .26, t), up: () => .08,
+    trunk: H => [[0, 0], [.04, .2], [.14, .34], [.3, .37], [.46, .27], [.6, .13], [.7, .03]].map(([x, y]) => P3(x * H, y * H, 0)),
+    apex: (H, tp, tr, pads, o) => { pads.push({ c: P3(.22 * H, .45 * H, 0), rx: H * .2 * (o.padW || 1), ry: H * .1 * (o.padH || 1) }); pads.push({ c: tr.getPointAt(1).add(P3(.04 * H, 0, 0)), rx: H * .16, ry: H * .08 }); } },
+  kengai: { nB: 9, t: [.28, 1], len: t => lerp(.34, .22, t), up: () => .04,
+    trunk: (H, r, o) => { const X = Math.max(.8 * H, o.over || 0); return [[0, 0], [.05 * H, .15 * H], [.16 * H, .21 * H], [X * .58, .15 * H], [X * .9, -.02 * H], [X, -.34 * H], [X * .96, -.66 * H], [X * .9, -.94 * H]].map(([x, y]) => P3(x, y, 0)); },
+    apex: (H, tp, tr, pads, o) => { pads.push({ c: P3(.12 * H, .38 * H, 0), rx: H * .18 * (o.padW || 1), ry: H * .09 * (o.padH || 1) }); pads.push({ c: tr.getPointAt(1).add(P3(0, -.03 * H, 0)), rx: H * .17, ry: H * .09 }); } },
+  bunjin: { nB: 3, t: [.8, .97], tip: .4, len: () => .24, up: () => .05,
+    trunk: (H, r) => [0, 1, 2, 3, 4, 5, 6].map(i => { const s = i / 6; return P3(Math.sin(s * 3.4) * H * .13, H * 1.02 * s, Math.sin(s * 2.1 + 1) * H * .05); }),
+    apex: (H, tp, tr, pads) => pads.push({ c: tr.getPointAt(1).add(P3(0, H * .05, 0)), rx: H * .15, ry: H * .07 }) },
+  hoki: { nB: 9, t: [.86, 1], tip: .5, len: () => .42, up: () => .75,
+    trunk: H => [0, 1, 2, 3, 4].map(i => P3(0, H * .44 * i / 4, 0)),
+    apex: (H, tp, tr, pads, o) => pads.push({ c: tr.getPointAt(1).add(P3(0, H * .5, 0)), rx: H * .34 * (o.padW || 1), ry: H * .17 * (o.padH || 1) }) }
+};
 function makeTree(seed, o, M) {
-  const r = rngOf(seed), H = o.h, grp = new THREE.Group(), wood = [];
-  // gövde: hafif kıvrımlı, yukarı doğru incelen (informal upright)
-  const tp = [new THREE.Vector3(0, 0, 0)]; let x = 0, z = 0, lean = (r() - .5) * .5;
-  for (let i = 1; i <= 5; i++) { x += (r() - .5) * H * .18 + lean * H * .05; z += (r() - .5) * H * .12; tp.push(new THREE.Vector3(x, H * .78 * i / 5, z)); }
+  const r = rngOf(seed), H = o.h, grp = new THREE.Group(), wood = [], ST = o.style && o.style !== "moyogi" ? STYLE[o.style] : null;
+  // gövde: hafif kıvrımlı, yukarı doğru incelen (informal upright); başka bir stil seçildiyse o stilin gövdesi
+  let tp = [new THREE.Vector3(0, 0, 0)];
+  if (!ST) { let x = 0, z = 0, lean = (r() - .5) * .5;
+    for (let i = 1; i <= 5; i++) { x += (r() - .5) * H * .18 + lean * H * .05; z += (r() - .5) * H * .12; tp.push(new THREE.Vector3(x, H * .78 * i / 5, z)); } }
+  else tp = ST.trunk(H, r, o);
   const trunk = new THREE.CatmullRomCurve3(tp);
-  wood.push(taperTube(trunk, o.r0, o.r0 * .28, 18, o.radial || 9));
+  wood.push(taperTube(trunk, o.r0, o.r0 * (ST?.tip ?? .28), ST ? 24 : 18, o.radial || 9));
   // kök tabanı (nebari): gövde dibinde birkaç kısa yayılan kök
   for (let k = 0; k < (o.roots ?? 4); k++) { const a = k / 4 * 6.28 + r(); const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, o.r0 * .6, 0), new THREE.Vector3(Math.cos(a) * o.r0 * 1.6, o.r0 * .2, Math.sin(a) * o.r0 * 1.6), new THREE.Vector3(Math.cos(a) * o.r0 * 2.6, -o.r0 * .1, Math.sin(a) * o.r0 * 2.6)]);
     wood.push(taperTube(c, o.r0 * .5, o.r0 * .12, 5, 6)); }
   const pads = [];
-  const nB = o.branches || 6, ga = 2.39996;
+  const nB = ST?.nB || o.branches || 6, ga = 2.39996, [t0, t1] = ST?.t || [.3, .92];
   for (let i = 0; i < nB; i++) {
-    const t = lerp(.3, .92, i / (nB - 1)), base = trunk.getPointAt(t), a = i * ga + r() * .6, len = H * lerp(.5, .26, t) * (o.spread || 1) * (.8 + r() * .4);
-    const dir = new THREE.Vector3(Math.cos(a), lerp(-.05, .35, t) + (r() - .5) * .2, Math.sin(a)).normalize();
+    const t = lerp(t0, t1, i / Math.max(1, nB - 1)), base = trunk.getPointAt(t), a = i * ga + r() * .6, len = H * (ST ? ST.len(t) : lerp(.5, .26, t)) * (o.spread || 1) * (.8 + r() * .4);
+    const dir = new THREE.Vector3(Math.cos(a), (ST ? ST.up(t) : lerp(-.05, .35, t)) + (r() - .5) * .2, Math.sin(a)).normalize();
     const mid = base.clone().addScaledVector(dir, len * .5).add(new THREE.Vector3(0, -len * .08, 0)), tip = base.clone().addScaledVector(dir, len);
     wood.push(taperTube(new THREE.CatmullRomCurve3([base, mid, tip]), o.r0 * lerp(.45, .2, t), o.r0 * .06, 6, 6));
     pads.push({ c: tip.clone().add(new THREE.Vector3(0, len * .12, 0)), rx: len * .62 * (o.padW || 1), ry: len * .26 * (o.padH || 1), dir });
@@ -212,7 +234,7 @@ function makeTree(seed, o, M) {
       const tw = tip.clone().add(new THREE.Vector3((r() - .5) * len * .7, r() * len * .45, (r() - .5) * len * .7));
       wood.push(taperTube(new THREE.CatmullRomCurve3([mid.clone().lerp(tip, .6), tip.clone().lerp(tw, .5).add(new THREE.Vector3(0, len * .05, 0)), tw]), o.r0 * .05, o.r0 * .012, 4, 4)); }
   }
-  pads.push({ c: trunk.getPointAt(1).add(new THREE.Vector3(0, H * .07, 0)), rx: H * .22 * (o.padW || 1), ry: H * .12 * (o.padH || 1) });
+  if (ST?.apex) ST.apex(H, tp, trunk, pads, o); else pads.push({ c: trunk.getPointAt(1).add(new THREE.Vector3(0, H * .07, 0)), rx: H * .22 * (o.padW || 1), ry: H * .12 * (o.padH || 1) });
   const woodGeo = THREE.mergeGeometries(wood.map(g => g.index ? g : g)); const wm = new THREE.Mesh(woodGeo, o.dark ? M.barkDark : M.bark); wm.castShadow = wm.receiveShadow = true; grp.add(wm);
   // yaprak yastıkları: çok sayıda küçük yaprak öbeği, üstleri ışıklı altları koyu
   if (!o.bare) {
@@ -256,19 +278,93 @@ function makeBonsai(tree, sp, season, phase, M) {
   const bare = decid && grp !== "tro" && (phase === "dormant" || phase === "waking" || (phase == null && season === "winter"));
   const pal = { spring: ["#7fae4e", "#94c05a", "#6a9a44"], summer: ["#4f7f37", "#5e8f3f", "#456f31"], autumn: ["#c9502c", "#e0742f", "#b23a26", "#d99a35"], winter: ["#6f7d52"] };
   const leaf = grp === "con" ? ["#3f5f36", "#4c6d3e", "#35512f"] : decid ? pal[season] : ["#4f7a3a", "#5f8a44", "#43692f"];
-  // saksı: dikdörtgen, ayaklı; tür grubuna göre sırlı ya da sırsız
-  const potCol = grp === "con" ? 0x6a4b3a : grp === "flw" ? 0xd9d2c0 : decid ? 0x5d7a86 : 0x7b5a46;
+  const lk = tree.look || {}, style = lk.style || "moyogi";
+  // saksı: varsayılanı dikdörtgen, ayaklı; tür grubuna göre sırlı ya da sırsız. Görünümde başka şekil/renk seçildiyse o.
+  const potCol = POTC[lk.pc]?.c ?? (grp === "con" ? 0x6a4b3a : grp === "flw" ? 0xd9d2c0 : decid ? 0x5d7a86 : 0x7b5a46);
+  const potRough = POTC[lk.pc] ? POTC[lk.pc].r : grp === "con" ? .85 : .35, potShape = lk.pot || (style === "kengai" ? "deep" : style === "bunjin" ? "tray" : "rect");
+  let soilY = .09;
+  if (potShape !== "rect") { const pg = potGeo(potShape, potCol, potRough, season); g.add(pg.g); soilY = pg.top; }
+  else {
   const shape = new THREE.Shape(), W = .3, D = .21, R = .025; shape.moveTo(-W / 2 + R, -D / 2); shape.lineTo(W / 2 - R, -D / 2); shape.quadraticCurveTo(W / 2, -D / 2, W / 2, -D / 2 + R); shape.lineTo(W / 2, D / 2 - R); shape.quadraticCurveTo(W / 2, D / 2, W / 2 - R, D / 2); shape.lineTo(-W / 2 + R, D / 2); shape.quadraticCurveTo(-W / 2, D / 2, -W / 2, D / 2 - R); shape.lineTo(-W / 2, -D / 2 + R); shape.quadraticCurveTo(-W / 2, -D / 2, -W / 2 + R, -D / 2);
-  const pot = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .075, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 2, steps: 1 }), new THREE.MeshStandardMaterial({ color: potCol, roughness: grp === "con" ? .85 : .35 }));
+  const pot = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .075, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 2, steps: 1 }), new THREE.MeshStandardMaterial({ color: potCol, roughness: potRough }));
   pot.rotation.x = -Math.PI / 2; pot.position.y = .018; pot.castShadow = pot.receiveShadow = true; g.add(pot);
   for (const [fx, fz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.03, .018, .03), pot.material); f.position.set(fx * (W / 2 - .03), .009, fz * (D / 2 - .03)); g.add(f); }
-  const soil = new THREE.Mesh(new THREE.BoxGeometry(W - .02, .006, D - .02), new THREE.MeshStandardMaterial({ color: season === "winter" ? 0x5a5040 : 0x4e5a35, roughness: 1 })); soil.position.y = .09; soil.receiveShadow = true; g.add(soil);
-  const big = grp === "tro" ? 1.1 : 1;
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(W - .02, .006, D - .02), new THREE.MeshStandardMaterial({ color: season === "winter" ? 0x5a5040 : 0x4e5a35, roughness: 1 })); soil.position.y = .09; soil.receiveShadow = true; g.add(soil); }
+  const big = grp === "tro" ? 1.1 : 1, H = lk.h ? lk.h / 100 : .44 * big;
   const card = grp === "con" ? (/juniper|hinoki|cryptomeria|thuja/.test(id) ? "scale" : "needle") : decid && /maple|trident/.test(id) ? "maple" : "broad";
-  const t = makeTree(tree.id, { h: .44 * big, r0: .04, branches: grp === "con" ? 7 : 6, leaf, card, leafS: grp === "con" ? .03 : .026, perPad: bare ? 0 : 90, bare, twigs: bare ? 9 : 0,
+  const t = makeTree(tree.id, { h: H, r0: .04 * (lk.k || 1) * (style === "bunjin" ? .6 : 1), style, over: .42, branches: grp === "con" ? 7 : 6, leaf, card, leafS: grp === "con" ? .03 : .026, perPad: bare ? 0 : 90, bare, twigs: bare ? 9 : 0,
     berries: /pyracantha|cotoneaster|crab|hawthorn/.test(id) && (season === "autumn" || season === "winter"), padH: grp === "con" ? .8 : 1.1, spread: grp === "con" ? 1.15 : 1, roots: 4 }, M);
-  t.position.y = .09; g.add(t);
+  t.position.y = soilY; g.add(t);
   return g;
+}
+const POTC = { brown: { c: 0x6a4b3a, r: .85 }, grey: { c: 0x55575a, r: .8 }, blue: { c: 0x34536e, r: .32 }, cream: { c: 0xd9d2c0, r: .35 }, green: { c: 0x5c7a4c, r: .32 }, clay: { c: 0xa65a3c, r: .85 } };
+// saksı şekilleri: oval, yuvarlak, derin (kaskad), sığ tepsi (edebi stil); üst kenar yüksekliği (toprak) döner
+function potGeo(shape, col, rough, season) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: rough }), sm = new THREE.MeshStandardMaterial({ color: season === "winter" ? 0x5a5040 : 0x4e5a35, roughness: 1 });
+  const add = (geo, y = 0) => { const x = new THREE.Mesh(geo, m); x.position.y = y; x.castShadow = x.receiveShadow = true; g.add(x); return x; };
+  let top = .09, soil;
+  if (shape === "oval" || shape === "round") { const rx = shape === "oval" ? .155 : .125, rz = shape === "oval" ? .11 : .125, h = shape === "oval" ? .07 : .085;
+    const pot = add(lathe(V2([[0, .012], [.86, .012], [.92, .028], [1, h - .008], [1.03, h], [.95, h], [.93, h - .01], [0, h - .01]]), 40)); pot.scale.set(rx, 1, rz);
+    for (const a of [0, 2.1, 4.2]) { const f = add(new THREE.CylinderGeometry(.014, .016, .014, 10), .007); f.position.x = Math.cos(a) * rx * .7; f.position.z = Math.sin(a) * rz * .7; }
+    soil = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), sm); soil.scale.set(rx * .9, 1, rz * .9); top = h - .004; }
+  else if (shape === "deep") { const w = .17;
+    add(rbox(w, .19, w, .012), .095 + .012); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const f = add(new THREE.BoxGeometry(.026, .014, .026), .007); f.position.set(x * (w / 2 - .022), .007, z * (w / 2 - .022)); }
+    soil = new THREE.Mesh(new THREE.PlaneGeometry(w - .02, w - .02).rotateX(-Math.PI / 2), sm); top = .2; }
+  else { const rr = .16, h = .034; // sığ yuvarlak tepsi
+    add(lathe(V2([[0, .006], [rr * .92, .006], [rr, h * .6], [rr * 1.02, h], [rr * .96, h], [rr * .94, h - .006], [0, h - .006]]), 40));
+    soil = new THREE.Mesh(new THREE.CircleGeometry(rr * .92, 32).rotateX(-Math.PI / 2), sm); top = h - .002; }
+  soil.position.y = top - .002; soil.receiveShadow = true; g.add(soil);
+  return { g, top };
+}
+
+/* ---------- kendi taraması: GLB/GLTF (Polycam, Scaniverse) ya da USDZ (iPhone nesne tarama). Yükleyiciler yalnızca gerekince gelir. ---------- */
+const modelCache = new Map();
+export function loadModel(id, getBlob, ext) {
+  if (!modelCache.has(id)) modelCache.set(id, (async () => {
+    const blob = await getBlob(id); if (!blob) return null; const buf = await blob.arrayBuffer(), L = await import("./models.js");
+    if (/usd/.test(ext)) return new L.USDLoader().parse(buf);
+    const gl = new L.GLTFLoader(); gl.setMeshoptDecoder(L.MeshoptDecoder); return await new Promise((res, rej) => gl.parse(buf, "", g => res(g.scene), rej));
+  })().catch(e => { modelCache.delete(id); throw e; }));
+  return modelCache.get(id);
+}
+export function dropModel(id) { modelCache.delete(id); }
+// taramayı kaideye oturt: dik çevir, ortala, tabanı sıfıra, toplam boyu (saksı dahil) santimetreye göre ölçekle
+function fitModel(src, m) {
+  const o = src.clone(true), g = new THREE.Group(), inner = new THREE.Group(); inner.add(o); g.add(inner);
+  inner.rotation.x = [0, -Math.PI / 2, Math.PI / 2][m.up || 0]; inner.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(inner), sz = b.getSize(new THREE.Vector3()), k = (m.hcm || 45) / 100 / Math.max(1e-6, sz.y);
+  inner.scale.setScalar(k); inner.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k);
+  o.traverse(x => { if (x.isMesh) { x.castShadow = x.receiveShadow = true; if (x.material) for (const mm of [].concat(x.material)) { if (mm.map) mm.map.colorSpace = THREE.SRGBColorSpace; } } });
+  return g;
+}
+
+/* ---------- görünüm seçicisi için küçük önizleme: tek kaide, ağaç döner ---------- */
+export function preview(host, getBlob) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y";
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .02, 20), root = new THREE.Group(); scene.add(root);
+  scene.add(new THREE.HemisphereLight(0xeef3ff, 0x8a7a62, 1.5)); const sun = new THREE.DirectionalLight(0xfff2de, 2.6); sun.position.set(1.2, 2.4, 1.6); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -.8, right: .8, top: .8, bottom: -.8, near: .2, far: 6 }); sun.shadow.bias = -.0005; scene.add(sun);
+  let M = null, season = null, cur = null, ang = .6, run = true, drag = null, tok = 0;
+  const slab = () => { const m = new THREE.Mesh(rbox(.62, .07, .52, .025), M.stoneDark); m.position.y = -.035; m.receiveShadow = true; return m; };
+  const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 260; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  function frame() { if (!run) return; if (drag == null) ang += .004; root.rotation.y = ang; renderer.render(scene, cam); requestAnimationFrame(frame); }
+  const el = renderer.domElement;
+  el.addEventListener("pointerdown", e => { drag = { x: e.clientX, a: ang }; el.setPointerCapture(e.pointerId); });
+  el.addEventListener("pointermove", e => { if (drag) ang = drag.a + (e.clientX - drag.x) * .012; });
+  const up = () => { drag = null; }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  size(); new ResizeObserver(size).observe(host); frame();
+  return {
+    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); }
+      if (cur) root.remove(cur); cur = new THREE.Group(); cur.add(slab()); const bz = makeBonsai(tree, sp, season, phase, M); cur.add(bz); root.add(cur);
+      // kadraj: ağacın kutusuna göre
+      const fit = () => { const b = new THREE.Box3().setFromObject(bz).union(new THREE.Box3(new THREE.Vector3(-.2, -.03, -.2), new THREE.Vector3(.2, 0, .2))), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * .5;
+        const d = r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.02; cam.position.set(c.x, c.y + d * .28, c.z + d * .96); cam.lookAt(c.x, c.y - r * .05, c.z); };
+      fit();
+      if (tree.model) loadModel(tree.model.id, getBlob, tree.model.ext).then(obj => { if (!obj || my !== tok) return; bz.clear(); bz.add(fitModel(obj, tree.model)); fit(); }).catch(() => { if (my === tok) host.dispatchEvent(new CustomEvent("modelerror")); }); },
+    dispose() { run = false; renderer.dispose(); renderer.forceContextLoss(); el.remove(); }
+  };
 }
 
 /* ---------- sahne ---------- */
@@ -396,7 +492,8 @@ export function mount(host, api) {
     const m = new THREE.Mesh(g, M.rake); m.position.y = .0025; m.receiveShadow = true; m.renderOrder = 1; return m;
   }
   /* duraklar: 0 giriş, sonra her ağaç bir kaide, en sonda çelik sehpası */
-  function buildStops(list) {
+  let buildTok = 0;
+  function buildStops(list) { buildTok++;
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
     stops = []; pedestals = []; bench = null; snowD = []; const lampStone = [], lampGlass = [], lampSnow = [], lampPos = [], zones = [];
     const addLamp = (lamp, tw, a) => { const put = g0 => { g0.rotateY(a); g0.translate(lamp.x, 0, lamp.z); return g0; }, P = toroParts(.33);
@@ -431,7 +528,9 @@ export function mount(host, api) {
         const sw = new THREE.Mesh(frameGeo(.6, .5, .38, .29, .012), M.snow); sw.position.y = top - .002; sw.castShadow = true; g.add(sw); snowD.push(sw);
         var bz = makeBonsai(it.t, it.sp, season, it.phase, M);
         // görünmez dokunma hacmi: ince dalların arasına dokunmak da ağacı seçsin
-        { const hit = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .75, 8), hitMat); hit.position.y = .36; hit.userData.hit = true; bz.add(hit); } bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
+        { const hit = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .75, 8), hitMat); hit.position.y = .36; hit.userData.hit = true; bz.add(hit); }
+        if (it.t.model && api.model) { const tok = buildTok, md = it.t.model, host0 = bz; // tarama gelene kadar türden ağaç görünür
+          loadModel(md.id, api.model, md.ext).then(obj => { if (!obj || tok !== buildTok) return; for (const c of [...host0.children]) if (!c.userData.hit) host0.remove(c); host0.add(fitModel(obj, md)); shadowAt = -1; dirty = true; kick(); }).catch(() => {}); } bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
       }
       zones.push({ c: ped.clone(), r0: .36, R: .98 }); // tırmık halkaları aşağıda, bütün bahçenin tırmık iziyle birlikte
       dyn.add(g);
@@ -448,7 +547,8 @@ export function mount(host, api) {
       // kaide yanında budanmış çalı (o-karikomi)
       { const q = ped.clone().addScaledVector(n, side * .7).addScaledVector(tg, (R() < .5 ? -1 : 1) * .85);
         const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); }
-      const look = ped.clone(); look.y = top + .24;
+      // bakış yüksekliği: varsayılan boydaki ağaçta aynı; daha uzun/kısa ağaçta ya da taramada orantılı (kaskad aşağı sarktığı için biraz daha alçak)
+      const hh = it.t?.model ? (it.t.model.hcm || 45) / 100 : ((it.t?.look?.h || 44) / 100 + .09), look = ped.clone(); look.y = top + .24 * clamp(hh / .53, .7, 1.35) * (it.t?.look?.style === "kengai" && !it.t?.model ? .75 : 1);
       // alçak taş fener (oki-dōrō): kaidenin yol tarafında, kameraya yakın köşede; ağacın önünü kapatmaz
       const lamp = ped.clone().addScaledVector(tg, -.65).addScaledVector(n, -side * .45); lamp.y = 0;
       addLamp(lamp, ped, R() * 3); lamp.y = .42;
@@ -869,7 +969,7 @@ export function mount(host, api) {
   let sig = "";
   function sync() {
     const s2 = api.season(); const list = api.stops(); applyWeatherCode();
-    const nsig = s2 + (SKY.snowy ? "*" : "") + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "")).join(",");
+    const nsig = s2 + (SKY.snowy ? "*" : "") + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "") + (x.t?.look ? JSON.stringify(x.t.look) : "") + (x.t?.model ? JSON.stringify(x.t.model) : "")).join(",");
     if (s2 !== season) { season = s2; M = materials(season); world.clear(); buildStatic(); }
     if (nsig !== sig) { const first = !sig, nT = list.filter(x => x.kind !== "c").length, wantB = btTo === 1 || (first && Math.round(pos) === nT + 1); sig = nsig; buildStops(list);
       if (bench && (wantB || btTo)) { pos = target = 0; bt = btTo = btDone = 1; } else { bt = btTo = 0; btDone = 0; target = pos = clamp(Math.round(pos), 0, stops.length - 1); }
