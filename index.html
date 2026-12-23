@@ -945,7 +945,7 @@ function gardenStops() {
   return L;
 }
 const gApi = {
-  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops, model: id => MDB.get(id), dof: () => dofOn(),
+  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops, model: id => MDB.get(id), dof: () => dofOn(), wtest: () => !!(WT.on && WPRE[WT.w]),
   weather: () => { const r = st.weather?.cur || null; if (!WT.on || !WPRE[WT.w]) return r; const p = WPRE[WT.w]; return { ...(r || {}), weather_code: p[1], cloud_cover: p[2] }; },
   sun: () => WT.on && TPRE[WT.t] ? { el: TPRE[WT.t][1], az: TPRE[WT.t][2] } : null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,

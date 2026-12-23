@@ -22,9 +22,9 @@ def slab(name, seed, jit=0.004, th=0.07, w=0.016):
     return soften(s, w=w, seg=3, ang=28)
 
 def concrete(name, seed):
-    return stone_mat(name, scale=2.2, light="#c2bdaf", mid="#a39e91", dark="#86837a", stain="#6f7466", stain_amt=0.6,
-                     lichen=0.45, moss_top=0.95, moss_thr=0.52, top_zmax=0.3, moss_low=0.95, low_h=0.2, edge=0.35,
-                     bump=0.3, seed=seed, streak=0.45)
+    return stone_mat(name, scale=2.2, light="#e3ddd2", mid="#cfc8bc", dark="#b5aea2", stain="#9a9b8a", stain_amt=0.55,
+                     lichen=0.55, moss_top=1.0, moss_thr=0.42, top_zmax=0.3, moss_low=0.95, low_h=0.2, edge=0.25,
+                     bump=0.3, seed=seed, streak=0.4, streak_col="#9c9c8e", lichen_col="#e8e5d6", lichen2_col="#c3c6a4")
 
 def build_a():
     reset()
@@ -43,12 +43,12 @@ def build_a():
 def build_b():
     reset()
     s = slab("slab", 21, jit=0.007, th=0.075, w=0.022)
-    col = hull_rock("col", 46, 0.19, 0.165, 0.42, seed=22, jitter=0.22, zmin=0.04, zmax=TOP - 0.072, cz=0.33, flat_deg=7)
+    col = hull_rock("col", 44, 0.2, 0.175, 0.8, seed=22, jitter=0.2, zmin=0.04, zmax=TOP - 0.072, cz=0.38, flat_deg=7)
     soften(col, w=0.03, seg=3, ang=24)
     foot = hull_rock("foot", 30, 0.29, 0.25, 0.12, seed=23, jitter=0.2, zmin=-0.035, zmax=0.075, cz=0.02, flat_deg=7)
     soften(foot, w=0.025, seg=3, ang=24)
     s.data.materials.append(concrete("slab_proc", 2.0))
-    nat = stone_mat("nat_proc", scale=3.2, light="#aaa498", mid="#8a857a", dark="#6e6a61", stain="#5f6656", stain_amt=0.6,
+    nat = stone_mat("nat_proc", scale=3.2, light="#dcd5ca", mid="#c4bdb1", dark="#aaa397", stain="#8e9282", stain_amt=0.55, lichen_col="#e8e5d6", lichen2_col="#c3c6a4", streak=0.3, streak_col="#96968a",
                     lichen=0.45, moss_top=0.9, moss_thr=0.5, top_zmax=0.6, moss_low=0.9, low_h=0.25, edge=0.3, bump=0.35, seed=3.0)
     col.data.materials.append(nat); foot.data.materials.append(nat)
     o = join([s, col, foot], "kaide_b")
@@ -58,7 +58,7 @@ def run(which):
     o = build_a() if which == "a" else build_b()
     name = o.name
     print("tris", name, tris(o))
-    finish(o, "stone", 1024, samples=12, normal=True, ao_mix=0.55)
+    finish(o, "stone", 1024, samples=12, normal=True)
     path = f"{ASSETS}/{name}.glb"
     export_glb(path, [o])
     preview(f"{PREV}/A_{name}.png", target=[o], samples=16, elev=24, azim=30, dist=2.6)

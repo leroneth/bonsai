@@ -87,7 +87,7 @@ def _leaf_poly(shape, x, y, a, s):
         polys.append(ell(x, y, a, s, s * .45, 8))
     return polys
 
-def leaf_atlas(name, shape, palette, seed=3, leaf_px=10, core_density=1.0, spray_density=1.0, neutral=False, twig="#3b2e22"):
+def leaf_atlas(name, shape, palette, seed=3, leaf_px=10, core_density=1.0, spray_density=1.0, neutral=False, twig="#3b2e22", core_base=.3):
     """512 atlas. palette: [(r,g,b) 0..1] koyudan açığa. neutral=True ise gri tonlu (malzeme faktörü renk verir)."""
     random.seed(seed); SS = 2; W = 512 * SS
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
@@ -98,11 +98,11 @@ def leaf_atlas(name, shape, palette, seed=3, leaf_px=10, core_density=1.0, spray
         return tuple(int(v * 255) for v in c) + (255,)
     s0 = leaf_px * SS
     # --- üst yarı: opak çekirdek dokusu (yatayda döşenir)
-    base = pick(.08); d.rectangle([0, 0, W, W // 2], fill=base)
+    base = pick(core_base); d.rectangle([0, 0, W, W // 2], fill=base)
     n = int(W * (W // 2) / (s0 * s0) * 1.6 * core_density)
     for i in range(n):
         x = random.uniform(0, W); y = random.uniform(0, W // 2); a = random.uniform(-math.pi, math.pi)
-        t = random.betavariate(2.2, 1.8) * (.55 + .45 * i / n)  # sonradan çizilenler (üstte) daha açık
+        t = core_base + (1 - core_base) * random.betavariate(2.2, 1.8) * (.55 + .45 * i / n)  # sonradan çizilenler (üstte) daha açık
         c = pick(t)
         for dx in (-W, 0, W):
             for pg in _leaf_poly(shape, x + dx, y, a, s0 * random.uniform(.8, 1.25)):
@@ -149,7 +149,9 @@ def leaf_atlas(name, shape, palette, seed=3, leaf_px=10, core_density=1.0, spray
     out = np.concatenate([rgb, al[..., None]], -1)
     im = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8), "RGBA")
     im = im.quantize(96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert("RGBA")
-    p = f"{TEX}/{name}_leaf.png"; im.save(p, optimize=True); return p
+    p = f"{TEX}/{name}_leaf.png"; im.save(p, optimize=True)
+    q = np.array(im).astype(float); top = q[:256].reshape(-1, 4)[:, :3].mean(0); sp = q[256:].reshape(-1, 4); sp = sp[sp[:, 3] > 128][:, :3].mean(0)
+    print("ALBEDO", name, "core", top.astype(int).tolist(), "cards", sp.astype(int).tolist()); return p
 
 # ---------------------------------------------------------------- geometri
 def tube(bm, pts, radii, sides=8, uv_m=1.2, lobes=None, jitter=0.0, close_tip=True, seed=0):
@@ -231,6 +233,10 @@ def blob(bm, center, size, seg=10, rings=7, lump=.18, lump_f=1.4, flat_bottom=0.
                     faces.append(bm.faces.new((a[j], b[(j + 1) % seg], b[j])))
                     faces.append(bm.faces.new((a[j], a[(j + 1) % seg], b[(j + 1) % seg])))
     for f in faces: f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    # güvence: dışa bakmıyorsa çevir
+    if sum((f.calc_center_median() - center).dot(f.normal) for f in faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=faces)
     return faces
 
 def spherical_uv(bm, faces, center, height, density=150):
@@ -238,7 +244,8 @@ def spherical_uv(bm, faces, center, height, density=150):
     uvl = bm.loops.layers.uv.verify()
     zs = [v.co.z for f in faces for v in f.verts]; z0, z1 = min(zs), max(zs)
     rad = max(max((Vector((v.co.x - center.x, v.co.y - center.y, 0))).length for f in faces for v in f.verts), .1)
-    k = max(1, round(2 * math.pi * rad * density / 512))
+    dv = .46 * 512 / max(z1 - z0, .05)          # dikey px/m; yatayı buna eşitle (çizgilenme olmasın)
+    k = max(1, round(2 * math.pi * rad * .75 * dv / 512))
     for f in faces:
         us = []
         for l in f.loops:
@@ -256,7 +263,8 @@ def metaball_blob(balls, res=.12, target_tris=400, name="mb"):
     for c, r, s in balls:
         e = mb.elements.new(); e.type = "ELLIPSOID"; e.co = c; e.radius = r; e.size_x, e.size_y, e.size_z = s
     dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
-    bpy.data.objects.remove(ob); mo = bpy.data.objects.new(name + "_m", me); bpy.context.scene.collection.objects.link(mo)
+    bpy.data.objects.remove(ob); mo = bpy.data.objects.new(name + "_m", me)
+    bm_ = bmesh.new(); bm_.from_mesh(me); bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free(); bpy.context.scene.collection.objects.link(mo)
     tris = sum(len(p.vertices) - 2 for p in me.polygons)
     if tris > target_tris:
         d = mo.modifiers.new("dec", "DECIMATE"); d.ratio = target_tris / tris
@@ -268,13 +276,14 @@ def append_obj_to_bm(bm, ob):
     me = ob.data; me.transform(ob.matrix_world); n0 = len(bm.faces); bm.from_mesh(me); bm.faces.ensure_lookup_table()
     fs = [bm.faces[i] for i in range(n0, len(bm.faces))]; bpy.data.objects.remove(ob); return fs
 
-def cards_on(bm, faces, center, count, size, seed=0, out=.55, tilt=.35, up_bias=.3, sprite=None, min_z=-1e9, aspect=1.0):
+def cards_on(bm, faces, center, count, size, seed=0, out=.55, tilt=.35, up_bias=.3, sprite=None, min_z=-1e9, aspect=1.0, double=True):
     """Öbek yüzeyine radyal yaprak kartları. Kart tabanı yüzeyin içinde (1-out), uç kısmı dışarı taşar.
     Döndürür: kart köşeleri (BMVert listesi)."""
     rnd = random.Random(seed); uvl = bm.loops.layers.uv.verify()
     areas = [f.calc_area() for f in faces]; tot = sum(areas); res = []
     tries = 0
-    while len(res) < count * 4 and tries < count * 4:
+    made = 0
+    while made < count and tries < count * 4:
         tries += 1
         r = rnd.uniform(0, tot); acc = 0
         for f, a in zip(faces, areas):
@@ -286,17 +295,19 @@ def cards_on(bm, faces, center, count, size, seed=0, out=.55, tilt=.35, up_bias=
         n = (n + Vector((0, 0, up_bias))).normalized()
         t = n.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))).normalized()
         n2 = (n + t.cross(n) * rnd.uniform(-tilt, tilt)).normalized()
+        made += 1
         L = size * rnd.uniform(.75, 1.25); Wd = L * rnd.uniform(.9, 1.1) * aspect
         base = p - n2 * L * (1 - out)
         q = [base - t * Wd / 2, base + t * Wd / 2, base + t * Wd / 2 + n2 * L, base - t * Wd / 2 + n2 * L]
-        vv = [bm.verts.new(x) for x in q]
-        fc = bm.faces.new(vv); fc.smooth = True
         sp = sprite if sprite is not None else rnd.randint(0, 1)
         u0 = .5 * sp
         uvs = [(u0 + .005, 0.005), (u0 + .495, .005), (u0 + .495, .495), (u0 + .005, .495)]
         if rnd.random() < .5: uvs = [uvs[1], uvs[0], uvs[3], uvs[2]]
-        for l, uv in zip(fc.loops, uvs): l[uvl].uv = uv
-        res += vv
+        for side in ((0, 1, 2, 3), (1, 0, 3, 2)) if double else ((0, 1, 2, 3),):
+            vv = [bm.verts.new(q[i]) for i in side]
+            fc = bm.faces.new(vv); fc.smooth = True
+            for l, i in zip(fc.loops, side): l[uvl].uv = uvs[i]
+            res += vv
     return res
 
 class Leaves:
@@ -319,14 +330,21 @@ class Leaves:
         for v in vv: self.targets.append((v, center, blend))
         return vv
     def build(self, name):
-        bm = self.bm; bm.verts.index_update()
+        bm = self.bm; bm.verts.index_update(); bm.faces.index_update()
+        cards = set(v.index for v, c, b in self.targets if b >= 1.0)
+        core_faces = [f.index for f in bm.faces if not any(v.index in cards for v in f.verts)]
         tg = {}
         for v, c, b in self.targets: tg[v.index] = ((v.co - c).normalized(), b)
         ob = mesh_obj(name, bm)
         def fn(i, co, cn):
             if i not in tg: return None
             d, b = tg[i]; return (cn * (1 - b) + d * b).normalized()
-        set_custom_normals(ob, fn); return ob
+        set_custom_normals(ob, fn)
+        # yalnız öbek yüzeylerinden oluşan örtücü (AO için; kartlar AO'yu kirletmesin)
+        b2 = bmesh.new(); b2.from_mesh(ob.data); b2.faces.ensure_lookup_table(); keep = set(core_faces)
+        bmesh.ops.delete(b2, geom=[f for f in b2.faces if f.index not in keep], context="FACES")
+        self.core = mesh_obj(name + "_core", b2)
+        return ob
 
 # ---------------------------------------------------------------- köşe rengi (AO)
 def vertex_ao(obj, occluders, rays=14, dist=1.6, base=.32, top_light=.18, height_range=None, inner=None, seed=0, extra=None):

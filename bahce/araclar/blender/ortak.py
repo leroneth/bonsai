@@ -46,11 +46,13 @@ def smart_uv(obj, angle=66, margin=.02):
     bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin)
     bpy.ops.object.mode_set(mode="OBJECT"); obj.select_set(False)
 
-def bake(obj, size=1024, samples=24, ao_mix=.55, name=None, normal=False, keep_alpha=False):
+def bake(obj, size=1024, samples=24, ao_mix=.3, name=None, normal=False, keep_alpha=False, ao_dist=.25):
     """Yordamsal malzemeyi dokuya pişirir: temel renk (AO ile hafifçe koyulaştırılmış), pürüzlülük, istenirse normal.
     Sonra nesnenin malzemesini görüntü dokulu basit bir Principled ile değiştirir. Her malzeme yuvası ayrı pişirilmez:
     nesnenin TEK bir UV düzeni ve TEK hedef doku seti vardır (çok malzemeli nesnede yuvalar aynı dokuyu paylaşır)."""
     sc = bpy.context.scene; sc.cycles.samples = samples; sc.cycles.use_denoising = False
+    if sc.world is None: sc.world = bpy.data.worlds.new("w")
+    sc.world.light_settings.distance = ao_dist  # AO yalnızca yakın girintileri koyulaştırsın (zemin düzlemi bütün yüzü karartmasın)
     name = name or obj.name
     if not obj.data.uv_layers: smart_uv(obj)
     imgs = {}
@@ -83,6 +85,11 @@ def bake(obj, size=1024, samples=24, ao_mix=.55, name=None, normal=False, keep_a
     for k, im in targets.items():
         if k == "ao": continue
         im.filepath_raw = f"/tmp/{name}_{k}.png"; im.file_format = "PNG"; im.save()
+    # kontrol: kaplanan alanın ortalama rengi (sRGB 0-255). Taş ~170-190, sıva ~220-235, ahşap ~120-150 olmalı
+    px = list(col.pixels); n = 0; acc = [0, 0, 0]
+    for i in range(0, len(px), 4 * 7):
+        if px[i] + px[i + 1] + px[i + 2] > .05: n += 1; acc[0] += px[i]; acc[1] += px[i + 1]; acc[2] += px[i + 2]
+    if n: print("ALBEDO", name, [round(255 * a / n) for a in acc])
     # yeni sade malzeme
     nm = bpy.data.materials.new(name + "_baked"); nm.use_nodes = True; nt = nm.node_tree; b = nt.nodes.get("Principled BSDF")
     tc = nt.nodes.new("ShaderNodeTexImage"); tc.image = col; nt.links.new(tc.outputs["Color"], b.inputs["Base Color"])

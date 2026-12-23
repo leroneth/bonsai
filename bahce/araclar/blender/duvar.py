@@ -22,17 +22,17 @@ def mat_stone():
     m = principled("stone"); r = attr_node(m, "rnd").outputs["Fac"]
     co = obj_coord(m)
     big = noise(m, co, 2.2, 3, .55)
-    c1 = ramp(m, r, [(0, srgb("#8a867b")), (.35, srgb("#a8a395")), (.7, srgb("#b9b4a8")), (1, srgb("#9c9787"))])
-    c2 = mix_col(m, math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", big, .35), 1.2, clamp=True), c1, srgb("#6f7466"))
+    c1 = ramp(m, r, [(0, srgb("#aeaa9e")), (.3, srgb("#c0bbad")), (.65, srgb("#d0cbbd")), (1, srgb("#b8b3a4"))])
+    c2 = mix_col(m, math_node(m, "MULTIPLY", math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", big, .45), 1.2, clamp=True), .6), c1, srgb("#8a8d80"))
     # harç (rnd<0)
     mort = math_node(m, "LESS_THAN", r, 0.0)
-    c3 = mix_col(m, mort, c2, srgb("#6e6a60"))
+    c3 = mix_col(m, mort, c2, srgb("#a29d90"))
     # yukarı bakan yüzlerde yosun lekesi
     nz = sep(m, node(m, "ShaderNodeNewGeometry").outputs["Normal"])[2]
     mn = noise(m, co, 5.0, 3, .6)
     moss = math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", nz, .55, clamp=True),
                      math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", mn, .45), 6.0, clamp=True))
-    c4 = mix_col(m, math_node(m, "MULTIPLY", moss, 2.2, clamp=True), c3, srgb("#7f8f4a"))
+    c4 = mix_col(m, math_node(m, "MULTIPLY", moss, 1.2, clamp=True), c3, srgb("#8f9a58"))
     set_base(m, c4, .88); return m
 
 
@@ -44,8 +44,8 @@ def mat_plaster():
     # alt kısımda yumuşak lekeler (sıçrama + nem)
     stn = periodic_noise(m, L, 3.2, 3, .6, seed=7.3)
     lowmask = math_node(m, "SUBTRACT", 1.0, math_node(m, "DIVIDE", math_node(m, "SUBTRACT", z, PL_H), .55, clamp=True), clamp=True)
-    s1 = math_node(m, "MULTIPLY", lowmask, math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", stn, .38), 2.2, clamp=True))
-    c = mix_col(m, math_node(m, "MULTIPLY", s1, .55), base, srgb("#b6ad97"))
+    s1 = math_node(m, "MULTIPLY", lowmask, math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", stn, .34), 2.6, clamp=True))
+    c = mix_col(m, math_node(m, "MULTIPLY", s1, .8), base, srgb("#aaa088"))
     splash = math_node(m, "SUBTRACT", 1.0, math_node(m, "DIVIDE", math_node(m, "SUBTRACT", z, PL_H), .12, clamp=True), clamp=True)
     c = mix_col(m, math_node(m, "MULTIPLY", splash, .45), c, srgb("#a29a86"))
     # başlık altından ince kir akıntısı: dikey çizgiler (x'te periyodik, z'de gerilmiş)
@@ -53,7 +53,7 @@ def mat_plaster():
     topmask = math_node(m, "DIVIDE", math_node(m, "SUBTRACT", z, BODY_TOP - .5), .5, clamp=True)
     topmask = math_node(m, "POWER", topmask, 2.2)
     s2 = math_node(m, "MULTIPLY", topmask, math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", st, .45), 3.0, clamp=True))
-    c = mix_col(m, math_node(m, "MULTIPLY", s2, .5), c, srgb("#9d9a8f"))
+    c = mix_col(m, math_node(m, "MULTIPLY", s2, .7), c, srgb("#8e8b80"))
     hair = math_node(m, "DIVIDE", math_node(m, "SUBTRACT", z, BODY_TOP - .06), .06, clamp=True)
     c = mix_col(m, math_node(m, "MULTIPLY", hair, .45), c, srgb("#8f8b80"))
     set_base(m, c, .92); return m
@@ -64,20 +64,20 @@ def mat_wood():
     co = obj_coord(m)
     x, y, z = sep(m, co)
     g = noise(m, comb(m, math_node(m, "MULTIPLY", x, 1.5), math_node(m, "MULTIPLY", y, 40), math_node(m, "MULTIPLY", z, 30)), 3.0, 4, .6)
-    c = mix_col(m, g, srgb("#4a382b"), srgb("#6b5442"))
+    c = mix_col(m, g, srgb("#665240"), srgb("#836b56"))
     set_base(m, c, .75); return m
 
 
 def mat_tile():
     m = principled("tile")
     big = periodic_noise(m, L, 2.0, 2, .5, seed=3.0)
-    c = mix_col(m, big, srgb("#3f4347"), srgb("#5a5f63"))
+    c = mix_col(m, big, srgb("#4f5357"), srgb("#63686c"))
     r = attr_node(m, "rnd").outputs["Fac"]
-    c = mix_col(m, math_node(m, "MULTIPLY", r, .35), c, srgb("#6a6e70"))
+    c = mix_col(m, math_node(m, "MULTIPLY", r, .25), c, srgb("#6b7073"))
     sp = periodic_noise(m, L, 14.0, 2, .6, seed=11.0)
     nz = sep(m, node(m, "ShaderNodeNewGeometry").outputs["Normal"])[2]
     lic = math_node(m, "MULTIPLY", math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", sp, .62), 8.0, clamp=True), math_node(m, "GREATER_THAN", nz, .3))
-    c = mix_col(m, math_node(m, "MULTIPLY", lic, .6), c, srgb("#8c9455"))
+    c = mix_col(m, math_node(m, "MULTIPLY", lic, .25), c, srgb("#6d7250"))
     set_base(m, c, .55); return m
 
 
@@ -101,10 +101,10 @@ def stones_row(L, ycen, face_sign, rng, x0, x1, z0, z1, depth):
     x = x0 - rng.uniform(.05, .2)
     while x < x1:
         w = rng.uniform(.26, .56)
-        split = rng.random() < .3
+        split = rng.random() < .12
         hs = [(z0, z1)] if not split else [(z0, z0 + (z1 - z0) * .52), (z0 + (z1 - z0) * .52, z1)]
         for (a, b) in hs:
-            hh = (b - a) - .014 - rng.uniform(0, .035)
+            hh = (b - a) - .014 - rng.uniform(-.02, .05)
             ww = w - .018 if not split else w * rng.uniform(.8, 1.0) - .018
             vs, fs = box(bm, (x + w / 2, ycen + face_sign * rng.uniform(-.008, .008), a + .007 + hh / 2), (ww, depth, hh), SLOT["stone"])
             rv = rng.random()
@@ -240,7 +240,7 @@ def build_corner():
     parts = []
     bm = bmesh.new(); rl = bm.verts.layers.float.new("rnd")
     vs, fs = box(bm, (0, 0, .135), (S + .08, S + .08, .27), SLOT["stone"])
-    for v in vs: v[rl] = .62
+    for v in vs: v[rl] = .3
     bmesh.ops.bevel(bm, geom=list(bm.edges), offset=.03, segments=2, profile=.6, affect="EDGES", clamp_overlap=True)
     bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > .2], cuts=1, use_grid_fill=True)
     jitter(bm, .012, 4.0, 3.3)
@@ -309,6 +309,6 @@ if __name__ == "__main__":
             for o in bpy.context.selected_objects: o.location.x += 3.0
             preview(f"{PREV}/duvar_1.png", samples=16, elev=14, azim=28)
             cam = bpy.data.objects["_cam"]
-            preview(f"{PREV}/duvar_2_yakin.png", samples=16, elev=10, azim=12, dist=3.2)
+            preview(f"{PREV}/duvar_2_yakin.png", samples=16, elev=8, azim=30, dist=4.0)
             for w2 in ("duvar", "duvar_kose"):
                 report(f"{ASSETS}/{w2}.glb")

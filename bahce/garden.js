@@ -5,6 +5,8 @@
    (kaide konumları, yol eğrisi ve kamera durakları bu dosyadaki ölçülerle aynı tutulacak).
    Birimler metre, Y yukarı. */
 import * as THREE from "./three.min.js";
+import { makeGround } from "./zemin.js";
+import { fx } from "./havafx.js";
 
 /* ---------- küçük yardımcılar ---------- */
 function rngOf(seed) { let a = typeof seed === "string" ? [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0, 1779033703) : seed >>> 0;
@@ -369,7 +371,13 @@ function fitModel(src, m) {
 }
 
 /* ---------- tezgâh: görünüm değiştirme ekranı. Ağaç döner tabla üstünde, sera ışığında bir çalışma tezgâhında. ---------- */
-function workbench(M) {
+function workbench(M, glb) {
+  if (glb && ASSETS.tezgah) { const g = new THREE.Group(), t = A("tezgah"); t.position.y = -.9; g.add(t); g.userData.glb = true;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshBasicMaterial({ color: 0xf3f2ec })); wall.position.set(0, 1.2, -2.6); g.add(wall);
+    const fm = new THREE.MeshStandardMaterial({ color: 0x8f9696, roughness: .5, metalness: .3 });
+    for (let i = -5; i <= 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.035, 5, .035), fm); b.position.set(i * .85, 1.2, -2.55); g.add(b); }
+    for (const y of [.35, 1.25]) { const b = new THREE.Mesh(new THREE.BoxGeometry(10, .035, .035), fm); b.position.set(0, y, -2.55); g.add(b); }
+    return g; }
   const g = new THREE.Group(), add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   // tezgâh tablası ve önündeki kalın kuşak
   add(rbox(2.6, .06, 1.2, .012), M.plank, 0, -.03, -.18); add(rbox(2.6, .12, .06, .01), M.plank, 0, -.12, .4);
@@ -419,7 +427,8 @@ export function preview(host, getBlob) {
   const up = () => { drag = null; }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   size(); new ResizeObserver(size).observe(host); frame();
   return {
-    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); if (bench) scene.remove(bench); bench = workbench(M); scene.add(bench); }
+    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); if (bench) scene.remove(bench); bench = workbench(M); scene.add(bench);
+        loadAssets().then(() => { if (!run || !ASSETS.tezgah || bench?.userData.glb) return; scene.remove(bench); bench = workbench(M, true); scene.add(bench); }).catch(() => {}); }
       if (cur) root.remove(cur); cur = new THREE.Group(); cur.add(turntable()); const bz = makeBonsai(tree, sp, season, phase, M); cur.add(bz); root.add(cur); lift();
       // kadraj: ağacın kutusuna göre
       const fit = () => { const b = new THREE.Box3().setFromObject(bz).union(new THREE.Box3(new THREE.Vector3(-.22, -.03, -.22), new THREE.Vector3(.22, .02, .22))), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * .5;
@@ -465,10 +474,10 @@ export function mount(host, api) {
   function sideOf(v) { let best = 1e9, bs = 0; for (let s = 0; s <= PL; s += .5) { const p = at(s), d = (p.x - v.x) ** 2 + (p.z - v.z) ** 2; if (d < best) { best = d; bs = s; } }
     const p = at(bs), n = nrm(bs); return Math.sign((v.x - p.x) * n.x + (v.z - p.z) * n.z) || 1; }
   // arka plan: duvarın ardında sedirler ve çamlar, çitin ardında bambunun arasında akçaağaçlar; duvar dibinde kayalar (yerleri serbest)
-  function seasonLeaves(root, maple) { if (!maple) return; const tint = { spring: 0xd8f0a0, summer: 0xffffff, autumn: 0xff8a50, winter: 0xffffff }[season];
+  function seasonLeaves(root, maple) { if (!maple) return; const tint = { spring: 0x9cc25a, summer: null, autumn: [0xc8452a, 0xdc6a2c, 0xe39a34][(root.id || 0) % 3], winter: null }[season]; // yaprak dokusu gri, renk malzemeden
     root.traverse(o => { if (!o.isMesh) return; const ms = [].concat(o.material); if (!ms.some(m => m?.userData?.leaf)) return;
-      if (season === "winter") { o.visible = false; return; } o.material = ms.map(m => { if (!m.userData.leaf) return m; const c = m.clone(); c.color.set(tint); return c; }); if (o.material.length === 1) o.material = o.material[0]; }); }
-  function bgTrees() { const rb = rngOf(321), ms = {}, put = (name, q, ry, k) => { if (!ASSETS[name]) return; (ms[name] ||= []).push(new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(k, k, k))); };
+      if (season === "winter") { o.visible = false; return; } if (tint == null) return; o.material = ms.map(m => { if (!m.userData.leaf) return m; const c = m.clone(); c.color.set(tint); return c; }); if (o.material.length === 1) o.material = o.material[0]; }); }
+  function bgTrees() { const rb = rngOf(321), ms = {}; bgLeafSpots = []; const put = (name, q, ry, k) => { if (!ASSETS[name]) return; if (name.startsWith("akcaagac")) bgLeafSpots.push({ x: q.x, z: q.z, r: 2.6 * k }); (ms[name] ||= []).push(new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(k, k, k))); };
     const P = (s, side, off) => { const sc = clamp(s, 0, PL), p = at(sc), n = nrm(sc), tg = tan(sc), q = new THREE.Vector3(p.x + n.x * side * off, 0, p.z + n.z * side * off); if (s > PL) q.addScaledVector(tg, s - PL); if (s < 0) q.addScaledVector(tg, s); return q; };
     for (let s = -4; s < PL + 9; s += 3.2 + rb() * 2.6) { const big = rb() < .72; put(big ? (rb() < .5 ? "sedir_1" : "sedir_2") : (rb() < .5 ? "cam_1" : "cam_2"), P(s, -1, big ? 6.4 + rb() * 3.5 : 5.5 + rb() * .8), rb() * 6, big ? .85 + rb() * .35 : .9 + rb() * .3); }
     for (let s = 1; s < PL + 6; s += 6 + rb() * 5) put(rb() < .5 ? "akcaagac_1" : "akcaagac_2", P(s, 1, 5.6 + rb() * 2.2), rb() * 6, .85 + rb() * .3);
@@ -478,7 +487,7 @@ export function mount(host, api) {
     for (const [name, list] of Object.entries(ms)) { let src = name; if (name.startsWith("akcaagac")) { src = A(name); seasonLeaves(src, true); }
       const g = instAsset(src, list); if (g) world.add(g); } }
   function buildStatic() { rReset(0);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), M.gravel); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), M.gravel); ground.visible = false; // yeni zemin buildStops'ta (zemin.js) ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
     // basamak taşları (tobi-ishi): yol boyunca, hafif sağa sola
     // yuvarlak kenarlı, üstü düz, koyu taşlar; üst yüz açık, yanlar koyu (konum ve boyutlar eskisiyle aynı sırayla üretilir)
     snowS = []; const stones = [], snowSt = [], rs = rngOf(77), GA = !!ASSETS.tas_1, tasM = [[], [], [], [], [], []]; let ti = 0;
@@ -495,7 +504,7 @@ export function mount(host, api) {
       const ss = new THREE.Mesh(THREE.mergeGeometries(snowSt), M.snow); ss.receiveShadow = true; snowS.push(ss); world.add(ss); }
     // yolun iki yanında yosun şeritleri
     const mg = []; for (let s = 0; s < PL; s += .9) for (const side of [-1, 1]) { const p = at(s), n = nrm(s); const g = new THREE.PlaneGeometry(.9 + R() * .7, .6 + R() * .5); g.rotateZ(R() * 3); g.rotateX(-Math.PI / 2); g.translate(p.x + n.x * side * (.62 + R() * .3), .004 + mg.length * .00002, p.z + n.z * side * (.62 + R() * .3)); mg.push(g); }
-    const mm = new THREE.Mesh(THREE.mergeGeometries(mg), M.moss); mm.receiveShadow = true; mm.renderOrder = 2; world.add(mm); // tırmık izinin üstünde
+    mg.forEach(g => g.dispose()); // eski yosun şeritleri yerine zemin.js'deki yosun çimi (R çağrıları aynı kaldı)
     // bambu çit (takegaki): yolun iki yanında, ağaçların arkasında
     const poles = [], rails = [];
     for (const side of [-1, 1]) { let prev = null;
@@ -511,7 +520,8 @@ export function mount(host, api) {
           if (s < 0 || s > PL) q.addScaledVector(tg, s < 0 ? s : s - PL);
           const f = n.clone().multiplyScalar(-side); ms.push(new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(f.x, f.z), 0)), new THREE.Vector3(1, 1, 1))); }
         return instAsset(name, ms); };
-      const w = seg("duvar", -1, 2.92, 4.6), c = seg("cit", 1, 1.95, 4.6); if (w) world.add(w); if (c) world.add(c); }
+      const w = seg("duvar", -1, 2.92, 4.6), c = seg("cit", 1, 1.95, 4.6); if (w) { w.position.y = .02; world.add(w); } if (c) { c.position.y = .02; world.add(c); }
+      if (ASSETS.duvar_kose) { const p = at(0), n = nrm(0), tg = tan(0), k = A("duvar_kose"); k.position.set(p.x - n.x * 4.6, .02, p.z - n.z * 4.6).addScaledVector(tg, -3 - 1.5); k.rotation.y = Math.atan2(n.x, n.z); world.add(k); } }
     // çitin arkasında bambu korusu; yolun son 11 m'si açık kalır, ilerideki ev görünsün
     const bn = 420, bam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .045, 1, 6), M.bamboo, bn), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < bn; i++) { const s = R() * (PL - 11), side = R() < .5 ? -1 : 1, p = at(s), n = nrm(s), off = 5.2 + R() * 4, h = 5 + R() * 4; e.set((R() - .5) * .12, 0, (R() - .5) * .12); q.setFromEuler(e);
@@ -533,8 +543,25 @@ export function mount(host, api) {
       lantern.userData.win = { material: { set emissiveIntensity(v) {} } }; }
     rStatic = rCount;
   }
-  let lantern, lanternLight, house, snowS = [], snowD = []; const HOUSE_SIDE = 2;
-  const showSnow = () => { for (const m of snowS.concat(snowD)) m.visible = !!SKY.snowy; };
+  let lantern, lanternLight, house, snowS = [], snowD = [], ground = null, bgLeafSpots = []; const HOUSE_SIDE = 2;
+  const showSnow = () => { for (const m of snowS.concat(snowD)) m.visible = false; }; // eski elle yapılmış kar örtüleri: artık kar gölgelendiriciyle birikiyor
+  // bütün sahne malzemelerine kar/ıslaklık yaması (zaten yamalı olan atlanır)
+  const patchAll = () => fx.patchScene(world, (o, m) => { const n = (m.name || "").toLowerCase();
+    return n.startsWith("leaf") || m.userData?.leaf || m === M.blob || m === M.cards?.maple || m.alphaTest > 0 ? { foliage: true } : n.startsWith("lampwin") || n.startsWith("shoji") || m === lampWin ? { stick: .3, porous: .3 } : {}; });
+  // saçak altı ve ağaç altı: yukarıdan derinlik haritası (kar varken, sahne değişince bir kez)
+  let shadowDue = false; const snowShadowLater = () => { shadowDue = true; kick?.(); };
+  function snowShadowNow() { if (!shadowDue || insp || !(fx.uniforms.uSnow.value > .002 || wst.snow > .002)) return; shadowDue = false;
+    const b = new THREE.Box3(); for (let s = -4; s <= PL + 4; s += 1) b.expandByPoint(at(s)); b.expandByVector(new THREE.Vector3(5.5, 0, 5.5)); b.min.y = -.1; b.max.y = 6;
+    fx.renderSnowShadow(renderer, scene, b); }
+  /* hava birikimi: kar yağdıkça yavaşça birikir, ısınınca erir; yağmurda ıslanır, sonra yavaşça kurur. Durum telefonda saklanır.
+     Hava denemesi açıkken gerçek durum değişmez; seçilen havanın sonucu birkaç saniyede görünür. */
+  const WKEY = "bonsai.bahceHava";
+  let wst = (() => { try { return JSON.parse(localStorage.getItem(WKEY) || "null"); } catch (e) { return null; } })() || fx.initState(api.weather() || {});
+  fx.catchUp(wst, Date.now(), api.weather() || {}); let hwMove = true, testSt = null;
+  const saveW = () => { try { localStorage.setItem(WKEY, JSON.stringify(wst)); } catch (e) {} };
+  function weatherTarget() { if (!api.wtest?.()) { testSt = null; return wst; } const c = (api.weather() || {}).weather_code ?? 0;
+    const snow = c === 75 || c === 86 ? .8 : c === 73 ? .5 : c === 85 ? .4 : c === 71 ? .28 : c === 77 ? .18 : 0, wet = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? .85 : 0;
+    return testSt = { snow, wet }; }
   /* Yolun sonunda, sisin içinde eski bir Japon evi (minka): taş temel, yükseltilmiş döşeme, engawa, şoji cephe, kalın saz kırma çatı.
      45–50 m uzakta durduğu için az poligon; ayrıntıyı sis ve siluet taşır. */
   function makeHouse() {
@@ -593,7 +620,7 @@ export function mount(host, api) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
     stops = []; pedestals = []; bench = null; snowD = []; const lampStone = [], lampGlass = [], lampSnow = [], lampPos = [], zones = [];
     const lampM = [[], []];
-    const addLamp = (lamp, tw, a) => { if (ASSETS.fener_kucuk) { lampM[ASSETS.fener_kucuk_b && lampM[0].length > lampM[1].length ? 1 : 0].push(new THREE.Matrix4().compose(lamp.clone().setY(0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(1, 1, 1))); zones.push({ c: lamp.clone(), r0: .13, R: .42 }); return; }
+    const addLamp = (lamp, tw, a) => { if (ASSETS.fener_kucuk) { lampM[ASSETS.fener_kucuk_b && lampM[0].length > lampM[1].length ? 1 : 0].push(new THREE.Matrix4().compose(lamp.clone().setY(0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(1, 1, 1))); zones.push({ c: lamp.clone(), r0: .13, R: .42 }); lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); return; }
       const put = g0 => { g0.rotateY(a); g0.translate(lamp.x, 0, lamp.z); return g0; }, P = toroParts(.33);
       lampStone.push(...P.st.map(put)); lampGlass.push(...P.gl.map(put)); lampSnow.push(...P.sn.map(put)); zones.push({ c: lamp.clone(), r0: .13, R: .42 });
       lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); }; // ışık fenerin biraz üstünde, ağaca doğru
@@ -623,7 +650,7 @@ export function mount(host, api) {
         var bz = makeBonsai(it.t, it.sp, season, it.phase, M);
         { const hit = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .75, 8), hitMat); hit.position.y = .36; hit.userData.hit = true; bz.add(hit); }
         if (it.t.model && api.model) { const tok = buildTok, md = it.t.model, host0 = bz;
-          loadModel(md.id, api.model, md.ext).then(obj => { if (!obj || tok !== buildTok) return; for (const c of [...host0.children]) if (!c.userData.hit) host0.remove(c); host0.add(fitModel(obj, md)); shadowAt = -1; dirty = true; kick(); }).catch(() => {}); }
+          loadModel(md.id, api.model, md.ext).then(obj => { if (!obj || tok !== buildTok) return; for (const c of [...host0.children]) if (!c.userData.hit) host0.remove(c); host0.add(fitModel(obj, md)); patchAll(); snowShadowLater(); shadowAt = -1; dirty = true; kick(); }).catch(() => {}); }
         bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
       } else {
         // kaide: yuvarlak kenarlı taş blok, dibinde yosun eteği, üstünde taş tabla; karda tablanın kenarı beyazlanır
@@ -668,11 +695,12 @@ export function mount(host, api) {
     if (cut) { // aynı kaide kodu, ayrı durak
       const p = at(BS), n = nrm(BS), ped = p.clone().addScaledVector(n, BLAT), top = .62, g = new THREE.Group(); g.position.copy(ped); g.rotation.y = Math.atan2(n.x, n.z) + .12;
       // ahşap tezgâh: tahta tabla, kalın ayaklar, altında kuşak; saksılar kenarlı pişmiş toprak
+      if (ASSETS.sehpa) g.add(A("sehpa")); else {
       const wood = M.plank, tb = new THREE.Mesh(rbox(1.2, .05, .42, .014), wood); tb.position.y = top; tb.castShadow = tb.receiveShadow = true; g.add(tb);
       for (const x of [-.52, .52]) for (const z of [-.16, .16]) { const l = new THREE.Mesh(rbox(.056, top - .02, .056, .012), wood); l.position.set(x, (top - .02) / 2, z); l.castShadow = true; g.add(l); }
       for (const z of [-.16, .16]) { const ap = new THREE.Mesh(rbox(1.0, .06, .026, .008), wood); ap.position.set(0, top - .06, z); ap.castShadow = true; g.add(ap); }
       for (const x of [-.52, .52]) { const ap = new THREE.Mesh(rbox(.026, .06, .3, .008), wood); ap.position.set(x, top - .06, 0); g.add(ap); }
-      { const sn = new THREE.Mesh(rbox(1.12, .014, .36, .006), M.snow); sn.position.y = top + .027; g.add(sn); snowD.push(sn); }
+      { const sn = new THREE.Mesh(rbox(1.12, .014, .36, .006), M.snow); sn.position.y = top + .027; g.add(sn); snowD.push(sn); } }
       const potG = lathe(V2([[0, -.04], [.033, -.04], [.04, .022], [.049, .026], [.049, .04], [.042, .04], [.039, .03], [0, .03]]), 16), soilG = new THREE.CircleGeometry(.038, 14).rotateX(-Math.PI / 2).translate(0, .031, 0);
       const n0 = Math.min(cut.n || 3, 9); for (let k = 0; k < n0; k++) { const pot = new THREE.Mesh(potG, M.pot); pot.add(new THREE.Mesh(soilG, M.potSoil)); pot.position.set(-.45 + k * (.9 / Math.max(1, n0 - 1)), top + .065, (k % 2 - .5) * .12); pot.castShadow = true; g.add(pot);
         const sprout = makeTree("c" + k, { h: .1, r0: .005, branches: 3, leaf: ["#6f9e4c", "#84b25a"], card: "broad", leafS: .02, perPad: 12, spread: .9, roots: 0, radial: 5 }, M); sprout.position.copy(pot.position).add(new THREE.Vector3(0, .04, 0)); g.add(sprout); }
@@ -687,7 +715,9 @@ export function mount(host, api) {
     if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin), c = new THREE.Mesh(THREE.mergeGeometries(lampSnow), M.snow);
       a.castShadow = a.receiveShadow = true; c.castShadow = true; dyn.add(a, b, c); snowD.push(c); }
     if (lantern) zones.push({ c: lantern.position.clone(), r0: .3, R: .72 });
-    dyn.add(rakeMesh(zones)); showSnow();
+    // zemin: tırmıklı çakıl, dere taşı şeridi, yosun çimi, süs çimi; kar ve ıslaklık gölgelendiriciyle
+    if (ground) ground.dispose(); ground = makeGround({ THREE, at, nrm, tan, PL, zones, season, rng: rngOf(4242), fx, leafSpots: bgLeafSpots }); dyn.add(ground.group);
+    showSnow(); patchAll(); snowShadowLater();
     placeLamps(lampPos);
     if (stops.length > 1) { const p1 = stops[1].ped, p2 = (stops[2] || stops[1]).ped, L = stops[0].look; L.set(p1.x * .6 + p2.x * .4, .6, p1.z * .6 + p2.z * .4); }
     buildCamPath();
@@ -745,7 +775,7 @@ export function mount(host, api) {
     sunL.color.setHSL(lerp(.07, .11, day), lerp(.8, .35, day), lerp(.62, .9, day));
     if (SKY.night) sunL.color.set(0x9db2d8); // ay ışığı
     hemi.intensity = SKY.night ? .95 : lerp(.7, 1.05, day) * (1 - .2 * SKY.cloud) + .35 * SKY.cloud;
-    hemi.color.set(SKY.night ? 0x4a5f8c : SKY.cloud > .6 ? 0xd9dde2 : 0xdbe7f3); hemi.groundColor.set(SKY.night ? 0x1c2230 : 0x6b6450);
+    hemi.color.set(SKY.night ? 0x4a5f8c : SKY.cloud > .6 ? 0xd9dde2 : 0xdbe7f3); hemi.groundColor.set(SKY.night ? 0x1c2230 : SKY.snowy ? 0x9a9ea4 : 0x6a7048); // yosun çiminden yeşilimsi sekme ışığı
     // alacakaranlık: güneş ufkun altına inince Preetham yerine geçişli kubbe
     const dusk = clamp((.03 - el) / .25, 0, 1); nightSky.visible = dusk > 0; sky.visible = dusk < 1;
     nightSky.material.uniforms.top.value.set(0x111f40).lerp(new THREE.Color(0x3d5a8a), 1 - dusk);
@@ -754,9 +784,10 @@ export function mount(host, api) {
     const fogC = SKY.night ? new THREE.Color(0x141b2b) : new THREE.Color().setHSL(.58, lerp(.35, .08, SKY.cloud), lerp(.62, .78, day) * (1 - .1 * SKY.cloud));
     if (!SKY.night && el < .18) fogC.lerp(new THREE.Color(0xf1c79a), clamp((.18 - el) * 4, 0, .6));
     // karanlıkta sis gökyüzünün ufuk rengine karışır: uzaktaki ev ve ağaçlar gökyüzünden açık, soluk bir leke gibi durmaz
+    fx.setSky(fogC.clone().lerp(new THREE.Color(0xdfe8f2), .4), SKY.night ? .3 : 1); hwMove = true;
     fogC.multiplyScalar(lerp(.5, 1, clamp((el + .06) / .2, 0, 1))); // güneş battıkça sis de kararır
     if (dusk > 0) fogC.lerp(nightSky.material.uniforms.top.value.clone().multiplyScalar(.7), Math.sqrt(dusk)); // uzaktaki siluetler gökyüzünden koyu kalır
-    scene.fog = new THREE.FogExp2(fogC, SKY.night ? .03 : lerp(.022, .06, SKY.cloud * .7 + (code === 45 || code === 48 ? .6 : 0)));
+    scene.fog = new THREE.FogExp2(fogC, SKY.night ? .03 : lerp(.011, .055, SKY.cloud * .7 + (code === 45 || code === 48 ? .7 : 0))); // açık havada hafif pus (Bonsai Empire), sisli havada yoğun
     clouds.material.opacity = SKY.cloud * (SKY.night ? .25 : .95); clouds.material.color.set(SKY.cloud > .6 ? 0xc6cbd2 : 0xffffff);
     if (SKY.night) clouds.material.color.set(0x2a3346);
     stars.material.opacity = SKY.night ? 1 - SKY.cloud : 0; moon.material.opacity = SKY.night ? 1 - SKY.cloud * .8 : 0;
@@ -975,7 +1006,7 @@ export function mount(host, api) {
   function kick() { if (!looping && running) { looping = true; lastT = performance.now(); requestAnimationFrame(frame); } }
   function frame(t) {
     if (!running) { looping = false; return; }
-    const busy = dragging || pos !== target || bt !== btTo || btDone !== btTo || !!fall || dirty || lastStop !== target || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t < 1 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
+    const busy = hwMove || dragging || pos !== target || bt !== btTo || btDone !== btTo || !!fall || dirty || lastStop !== target || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t < 1 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
     if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (insp) { stepInspect(dt); if (insp) { drawInspect(); return; } dirty = true; }
@@ -1010,6 +1041,8 @@ export function mount(host, api) {
       p.needsUpdate = true; fall.position.set(cam.position.x, 0, cam.position.z); dirty = true; }
     if (Math.abs(fr.toOff - fr.off) > 1e-4 || Math.abs(fr.toBack - fr.back) > 1e-4) { const a = 1 - Math.exp(-dt * 4); fr.off += (fr.toOff - fr.off) * a; fr.back += (fr.toBack - fr.back) * a;
       if (Math.abs(fr.toOff - fr.off) < 5e-4) fr.off = fr.toOff; if (Math.abs(fr.toBack - fr.back) < 5e-4) fr.back = fr.toBack; applyOffset(); dirty = true; }
+    if (hwMove) { hwMove = fx.sync(weatherTarget(), dt, testSt ? 1.2 : 4); dirty = true; }
+    if (shadowDue) snowShadowNow();
     if (dirty) { placeCam(); drawScene(); dirty = false; api.onPos?.(pos); }
   }
 
@@ -1104,7 +1137,7 @@ export function mount(host, api) {
 
   let sig = "";
   function sync() {
-    const s2 = api.season(); const list = api.stops(); applyWeatherCode();
+    const s2 = api.season(); const list = api.stops(); applyWeatherCode(); hwMove = true; snowShadowLater();
     const nsig = s2 + (SKY.snowy ? "*" : "") + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "") + (x.t?.look ? JSON.stringify(x.t.look) : "") + (x.t?.model ? JSON.stringify(x.t.model) : "")).join(",");
     if (s2 !== season) { season = s2; M = materials(season); world.clear(); buildStatic(); }
     if (nsig !== sig) { const first = !sig, nT = list.filter(x => x.kind !== "c").length, wantB = btTo === 1 || (first && Math.round(pos) === nT + 1); sig = nsig; buildStops(list);
@@ -1114,9 +1147,12 @@ export function mount(host, api) {
   }
   buildStatic(); sync(); resize();
   // gerçekçi varlıklar (GLB) arkadan yüklenir; gelince sahne aynı yerleşimle yeniden kurulur. Yüklenemeyen varlığın yerine eski model kalır.
-  loadAssets().then(n => { if (!n) return; world.clear(); buildStatic(); sig = ""; sync(); shadowAt = -1; dirty = true; kick(); }).catch(() => {});
+  loadAssets().then(n => { if (!n) return; world.clear(); buildStatic(); sig = ""; sync(); shadowAt = -1; dirty = true; kick(); }).catch(e => console.error("varlık kurulumu", e));
   kick();
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
+  const hTimer = setInterval(() => { const n = Date.now(); fx.stepAccum(wst, (n - (wst.t || n)) / 36e5, api.weather() || {}); wst.t = n; saveW(); if (wst.snow > .002) snowShadowLater(); hwMove = true; kick(); }, 60e3);
+  const onVis = () => { if (document.visibilityState === "visible") { fx.catchUp(wst, Date.now(), api.weather() || {}); saveW(); hwMove = true; kick(); } };
+  document.addEventListener("visibilitychange", onVis);
 
   return {
     setFrame(top, bot, noCache, snap) { frameFor(top, bot, noCache, snap); },
@@ -1132,6 +1168,6 @@ export function mount(host, api) {
     screenOf(k) { const st = k === stops.length ? bench : stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     look: k => stops[k]?.look?.toArray(),
     peek(p) { const o = pos; pos = p; placeCam(); drawScene(); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ fr: [+fr.toOff.toFixed(3), +fr.toBack.toFixed(3)], bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
-    dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
+    dispose() { running = false; clearInterval(wTimer); clearInterval(hTimer); document.removeEventListener("visibilitychange", onVis); renderer.dispose(); el.remove(); },
   };
 }

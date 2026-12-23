@@ -77,7 +77,7 @@ def hull_rock(name, n, rx, ry, rz, seed, jitter=0.28, zmin=None, zmax=None, flat
         k = 1 - jitter * rng.random()
         bm.verts.new((d.x * rx * k, d.y * ry * k, cz + d.z * rz * k))
     res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
-    kill = [g for g in res["geom_interior"] + res["geom_unused"] if isinstance(g, bmesh.types.BMVert)]
+    kill = list({g for g in res["geom_interior"] + res["geom_unused"] if isinstance(g, bmesh.types.BMVert)})
     if kill: bmesh.ops.delete(bm, geom=kill, context="VERTS")
     for zc, nrm in ((zmin, (0, 0, 1)), (zmax, (0, 0, -1))):
         if zc is None: continue
@@ -271,9 +271,11 @@ def ring_panels(name, sides, R, z0, z1, phase=0.0, inset=0.0):
     return o
 
 # ---------------------------------------------------------------- pişirme
-def bake2(obj, size=1024, samples=12, ao_mix=0.5, name=None, normal=False, ground=True, ao_blur=1):
+def bake2(obj, size=1024, samples=12, ao_mix=0.3, name=None, normal=False, ground=False, ao_blur=1, ao_dist=0.25):
     """ortak.bake'in numpy sürümü: renk×AO, pürüzlülük, isteğe bağlı normal. Zemin düzlemi temas AO'su için geçici eklenir."""
     sc = bpy.context.scene; sc.cycles.samples = samples; sc.cycles.use_denoising = False
+    if sc.world is None: sc.world = bpy.data.worlds.new("w")
+    sc.world.light_settings.distance = ao_dist
     name = name or obj.name
     g = None
     if ground:
@@ -305,6 +307,10 @@ def bake2(obj, size=1024, samples=12, ao_mix=0.5, name=None, normal=False, groun
         a = (a + np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 5
     k = 1 - ao_mix * (1 - a)
     c[..., :3] *= k[..., None]; T["col"].pixels.foreach_set(c.ravel())
+    cov = c[..., :3].sum(-1) > 0.05
+    global LAST_ALBEDO
+    LAST_ALBEDO = [round(float(x) * 255) for x in c[..., :3][cov].mean(0)]
+    print("ALBEDO", name, LAST_ALBEDO)
     for kk, im in T.items():
         if kk == "ao": continue
         im.filepath_raw = f"/tmp/A_{name}_{kk}.png"; im.file_format = "PNG"; im.save()
@@ -316,11 +322,16 @@ def bake2(obj, size=1024, samples=12, ao_mix=0.5, name=None, normal=False, groun
         nt.links.new(tn.outputs["Color"], nmn.inputs["Color"]); nt.links.new(nmn.outputs["Normal"], b.inputs["Normal"])
     return nm
 
-def finish(obj, matname, size, samples=12, normal=False, ao_mix=0.5, uv_angle=60, margin=0.01):
+QUICK = bool(os.environ.get("A_QUICK"))
+LAST_ALBEDO = None
+
+def finish(obj, matname, size, samples=12, normal=False, ao_mix=0.3, uv_angle=60, margin=0.01):
     """UV aç, pişir, malzemeyi değiştir ve adını matname yap."""
     obj.data.uv_layers.clear() if hasattr(obj.data.uv_layers, "clear") else None
     smart_uv(obj, angle=uv_angle, margin=margin)
+    if QUICK: size, samples, normal = 128, 4, False
     nm = bake2(obj, size=size, samples=samples, normal=normal, ao_mix=ao_mix, name=obj.name)
+    if QUICK: sys.exit(0)
     old = [s.material for s in obj.material_slots if s.material]
     for m in old: m.name = m.name + "_proc"
     nm.name = matname; replace_material(obj, nm); return nm

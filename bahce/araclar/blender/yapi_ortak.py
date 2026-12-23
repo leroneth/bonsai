@@ -135,7 +135,7 @@ def set_base(m, col, rough=None):
         else: link(m, rough, b.inputs["Roughness"])
 
 
-def bake_keep_slots(obj, size, samples, name, ao_mix=.55, keep=()):
+def bake_keep_slots(obj, size, samples, name, ao_mix=.3, keep=()):
     """ortak.bake ile tek doku setine pişirir; ama her malzeme yuvasını AYNI ADLA (dokuyu paylaşan) yeni bir malzemeyle değiştirir.
     keep: pişirilmeden olduğu gibi bırakılacak yuva adları (ör. 'shoji'). Bunlar pişirmede geçici olarak gri malzemeyle değiştirilir."""
     slots = [s.material for s in obj.material_slots]
@@ -145,6 +145,7 @@ def bake_keep_slots(obj, size, samples, name, ao_mix=.55, keep=()):
         if mm.name in keep:
             t = principled("_tmpkeep%d" % i, (.8, .8, .8), .8); tmp[i] = mm; obj.material_slots[i].material = t
     nm, tg = bake(obj, size=size, samples=samples, ao_mix=ao_mix, name=name)
+    slot_albedo(obj, tg["col"], names)
     for i, mm in enumerate(slots):
         if i in tmp:
             obj.material_slots[i].material = tmp[i]; continue
@@ -152,6 +153,20 @@ def bake_keep_slots(obj, size, samples, name, ao_mix=.55, keep=()):
         nn = nm.copy(); nn.name = nmn
         obj.material_slots[i].material = nn
     return tg
+
+
+def slot_albedo(obj, im, names):
+    """her malzeme yuvası için pişmiş dokudan alan ağırlıklı ortalama sRGB (0-255) yazdırır"""
+    import numpy as np
+    w, h = im.size; px = np.array(im.pixels[:]).reshape(h, w, 4)
+    me = obj.data; uvl = me.uv_layers.active.data
+    acc = {}
+    for p in me.polygons:
+        u = sum(uvl[i].uv.x for i in p.loop_indices) / p.loop_total; v = sum(uvl[i].uv.y for i in p.loop_indices) / p.loop_total
+        c = px[min(h - 1, max(0, int(v * h))), min(w - 1, max(0, int(u * w))), :3]
+        a = acc.setdefault(p.material_index, [0.0, np.zeros(3)]); a[0] += p.area; a[1] += c * p.area
+    for k, (ar, cs) in sorted(acc.items()):
+        print("SLOT_ALBEDO", names[k] if k < len(names) else k, [int(round(x)) for x in 255 * cs / max(ar, 1e-9)])
 
 
 def report(path):
