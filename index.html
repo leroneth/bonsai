@@ -629,6 +629,7 @@ function doneRoute(id, b) {
 function snapUndo(t) { const snap = JSON.stringify(t); return () => { const i = st.trees.findIndex(x => x.id === t.id); if (i >= 0) { st.trees[i] = JSON.parse(snap); save(); } }; }
 
 /* ---------- fotoğraf deposu (IndexedDB) ---------- */
+const dofOn = () => { try { return localStorage.getItem("bonsai.dof") !== "0"; } catch (e) { return true; } };
 const MDB = { db: null,
   open() { return new Promise((res, rej) => { if (this.db) return res(this.db); let r; try { r = indexedDB.open("bonsai-model", 1); } catch (e) { return rej(e); }
     r.onupgradeneeded = () => r.result.createObjectStore("m", { keyPath: "id" }); r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => rej(r.error); }); },
@@ -944,7 +945,7 @@ function gardenStops() {
   return L;
 }
 const gApi = {
-  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops, model: id => MDB.get(id),
+  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops, model: id => MDB.get(id), dof: () => dofOn(), wtest: () => !!(WT.on && WPRE[WT.w]),
   weather: () => { const r = st.weather?.cur || null; if (!WT.on || !WPRE[WT.w]) return r; const p = WPRE[WT.w]; return { ...(r || {}), weather_code: p[1], cloud_cover: p[2] }; },
   sun: () => WT.on && TPRE[WT.t] ? { el: TPRE[WT.t][1], az: TPRE[WT.t][2] } : null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
@@ -1286,7 +1287,7 @@ const LPC = { brown: ["#6a4b3a", "Kahve, sırsız"], grey: ["#55575a", "Koyu gri
 const autoPot = st0 => st0 === "kengai" ? "deep" : st0 === "bunjin" ? "tray" : "rect";
 function lookSheet(id) {
   const t = tree(id), sp = SPM[t.sp], L = { ...(t.look || {}) }, pend = new Map(); let md = t.model ? { ...t.model } : null, pv = null, potSet = !!t.look?.pot;
-  const H0 = sp?.group === "tro" ? 48 : 44;
+  let H0 = sp?.group === "tro" ? 48 : 44, D0 = null; // türün gerçek varsayılanları bahce/bonsai.js'ten gelir
   sheet(`${sh(`Tezgâhta · ${esc(t.name)}`)}<div class="lkprev" id="lkp"><div class="lkmsg" id="lkmsg">Döner tablayı parmağınla çevir</div></div>
     <label class="f">Stil</label><div class="chips hs" id="lkst" style="margin-top:4px">${Object.entries(LOOKS).map(([k, [n]]) => `<button type="button" class="chip" data-v="${k}">${n}</button>`).join("")}</div>
     <p class="tiny muted" id="lkd" style="margin:-4px 2px 0"></p>
@@ -1296,7 +1297,7 @@ function lookSheet(id) {
     <label class="f">Saksı rengi <span class="muted" id="lkpcv" style="font-weight:500"></span></label><div class="sw" id="lkpc">${Object.entries(LPC).map(([k, [c, n]]) => `<button type="button" data-v="${k}" style="background:${c}" aria-label="${n}"></button>`).join("")}</div>
     <div class="sec">Kendi taraman</div><div class="card" id="lkm"></div>
     <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="lksv">Kaydet</button><button class="btn" id="lkrs">Türüne göre</button></div>`);
-  const eff = () => ({ style: L.style || "moyogi", h: L.h || H0, k: L.k || 1, pot: L.pot || autoPot(L.style || "moyogi"), pc: L.pc || null });
+  const eff = () => ({ style: L.style || "moyogi", h: L.h || H0, k: L.k || 1, pot: L.pot || (D0 && (L.style || "moyogi") === "moyogi" ? D0.pot : autoPot(L.style || "moyogi")), pc: L.pc || null });
   const getBlob = mid => pend.has(mid) ? pend.get(mid) : MDB.get(mid);
   let raf = 0; const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => pv && pv.set({ ...t, look: { ...L }, model: md }, sp, gApi.season(), WT.on && WT.s ? null : treePhase(t)?.k || null)); };
   const paint = () => { const e = eff();
@@ -1331,7 +1332,7 @@ function lookSheet(id) {
     if (Object.keys(L).length) t.look = { ...L }; else delete t.look; if (md) t.model = md; else delete t.model;
     t.unk = (t.unk || []).filter(x => x !== "look"); save(); closeSheet(); toast("Görünüm kaydedildi"); route(); if (G) G.sync(); };
   paint(); for (const q of ["#lkst", "#lkpo"]) { const row = $(q), on = row.querySelector(".on"); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - 16); } // seçili olan görünsün
-  import("./bahce/garden.js").then(m => { if (!$("#lkp")) return; pv = m.preview($("#lkp"), getBlob); redraw();
+  import("./bahce/garden.js").then(m => { if (!$("#lkp")) return; try { D0 = m.lookDefaults(sp); H0 = D0.h || H0; paint(); } catch {} pv = m.preview($("#lkp"), getBlob); redraw();
     $("#lkp").addEventListener("modelerror", () => { $("#lkmsg").textContent = "Tarama açılamadı. Başka bir dışa aktarım biçimi dene."; }); window._lkStop = () => { pv?.dispose(); pv = null; window._lkStop = null; }; })
     .catch(() => { $("#lkmsg").textContent = "Önizleme açılamadı"; });
 }
@@ -1832,9 +1833,12 @@ function viewSettings(app) {
   ${acc("metin", "Metinden ekle", "Claude'un hazırladığı kaydı yapıştır", `<p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns eq" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div>`)}
   ${G3D ? acc("wtest", "Hava denemesi", WT.on ? "Açık · bahçenin üstünde seçiciler" : "Kapalı", `<p class="small muted" style="margin:0 0 10px">Bahçede yağmur, kar, sis, fırtına gibi her havayı, günün her saatini ve her mevsimi elle seçip görmek için. Ağaçlarının kayıtlarına ve sulama tahminine dokunmaz.</p>
     <label class="chk"><label><input type="checkbox" id="wton" ${WT.on ? "checked" : ""}>Bahçede deneme seçicilerini göster</label></label>`) : ""}
+  ${G3D ? acc("dof", "Alan derinliği", dofOn() ? "Açık · arka plan hafif bulanık" : "Kapalı", `<p class="small muted" style="margin:0 0 10px">Ağaca odaklanırken arkadaki bahçe hafifçe bulanır. Telefon ısınır ya da kayarken takılırsa kapatabilirsin.</p>
+    <label class="chk"><label><input type="checkbox" id="dofon" ${dofOn() ? "checked" : ""}>Arka planı bulanıklaştır</label></label>`) : ""}
   ${acc("su", "Su tahmini nasıl çalışıyor?", "Buharlaşma, saksı ve öğrenilen eşik", `<p class="small" style="margin:0">Her gün için havadan buharlaşma (ET₀, mm) alınır; saksı boyu, toprak, türün susuzluğu ve mevsimle çarpılıp son sulamadan beri toplanır. "Suladım" dediğin anlardaki toplam, o ağacın kuruma eşiği olarak öğrenilir; "Gerek yoktu" dediğinde eşik yukarı kayar. Bu bir tahmin: amacı ne zaman kontrol edeceğini söylemek, parmak testinin yerini almak değil.</p>`)}
   ${acc("kaynak", "Kaynaklar", Object.keys(SRC).length + 1 + " kaynak", `<ul class="small" style="margin:0;padding-left:18px">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${x.t}</a></li>`).join("")}<li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo hava ve iklim verisi</a></li></ul>`)}`;
   bindAcc();
+  if ($("#dofon")) $("#dofon").onchange = e => { try { localStorage.setItem("bonsai.dof", e.target.checked ? "1" : "0"); } catch (x) {} G?.setDof(e.target.checked); route(); };
   if ($("#wton")) $("#wton").onchange = e => { WT = e.target.checked ? { on: true } : {}; saveWT(); G?.sync(); route(); if (WT.on) toast("Bahçede havayı, saati ve mevsimi seçebilirsin"); };
   drawPush();
   $("#madd").onclick = () => { let j; try { j = JSON.parse($("#mtxt").value.trim().replace(/^```\w*|```$/g, "")); } catch (e) { return toast("Metin okunamadı"); }

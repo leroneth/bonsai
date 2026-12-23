@@ -5,6 +5,10 @@
    (kaide konumları, yol eğrisi ve kamera durakları bu dosyadaki ölçülerle aynı tutulacak).
    Birimler metre, Y yukarı. */
 import * as THREE from "./three.min.js";
+import { makeGround } from "./zemin.js";
+import { fx } from "./havafx.js";
+import { makeBonsai, lookDefaults } from "./bonsai.js";
+export { lookDefaults };
 
 /* ---------- küçük yardımcılar ---------- */
 function rngOf(seed) { let a = typeof seed === "string" ? [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0, 1779033703) : seed >>> 0;
@@ -272,7 +276,7 @@ function makeTree(seed, o, M) {
 }
 
 /* ---------- bonsai: saksı + ağaç (gerçek tarama gelene kadar yer tutucu) ---------- */
-function makeBonsai(tree, sp, season, phase, M) {
+function makeBonsaiOld(tree, sp, season, phase, M) { // eski yer tutucu (yedek)
   const g = new THREE.Group(), grp = sp?.group || "evg", id = sp?.id || "";
   const decid = grp === "dec" || /maple|trident|elm|zelkova|beech|hornbeam|larch|ginkgo|cherry|mume|crab|hawthorn|wisteria|pomegranate/.test(id);
   const bare = decid && grp !== "tro" && (phase === "dormant" || phase === "waking" || (phase == null && season === "winter"));
@@ -317,6 +321,36 @@ function potGeo(shape, col, rough, season) {
   return { g, top };
 }
 
+/* ---------- gerçekçi varlıklar: bahce/assets/*.glb (gece işi). Her biri bir kez yüklenir, sahneye kopyası konur. ---------- */
+const ASSET_NAMES = ["kaide", "kaide_b", "fener_buyuk", "fener_kucuk", "fener_kucuk_b", "tas_1", "tas_2", "tas_3", "tas_4", "tas_5", "tas_6", "kaya_1", "kaya_2", "kaya_3", "kaya_4",
+  "duvar", "duvar_kose", "cit", "ev", "sehpa", "tezgah", "sedir_1", "sedir_2", "cam_1", "cam_2", "akcaagac_1", "akcaagac_2", "cali_1", "cali_2", "egrelti"];
+const ASSETS = {}; let assetsP = null;
+function loadAssets() {
+  return assetsP ||= (async () => { const L = await import("./models.js"), gl = new L.GLTFLoader(); gl.setMeshoptDecoder(L.MeshoptDecoder); let n = 0;
+    await Promise.all(ASSET_NAMES.map(name => gl.loadAsync(new URL(`./assets/${name}.glb`, import.meta.url).href).then(g => { prepAsset(g.scene); ASSETS[name] = g.scene; n++; }).catch(() => {})));
+    return n; })();
+}
+// GLB malzemelerini sahneye uydur: gölgeler, ışık camları, yaprak kartları
+const LAMP_WINS = new Set(), SHOJIS = new Set(), LEAF_MATS = new Set();
+function prepAsset(root) {
+  root.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true;
+    for (const m of [].concat(o.material)) { if (!m) continue; if (m.map) m.map.anisotropy = 4;
+      const nm = (m.name || "").toLowerCase();
+      if (nm.startsWith("lampwin")) { m.emissive = new THREE.Color(0xffb45a); m.emissiveMap = m.map; m.emissiveIntensity = 0; LAMP_WINS.add(m); o.castShadow = false; }
+      else if (nm.startsWith("shoji")) { m.emissive = new THREE.Color(0xffc27a); m.emissiveMap = m.map; m.emissiveIntensity = 0; SHOJIS.add(m); }
+      else if (nm.startsWith("leaf")) { m.alphaTest = Math.max(m.alphaTest || 0, .45); m.side = THREE.DoubleSide; m.userData.leaf = true; LEAF_MATS.add(m); }
+      m.metalness = 0; } });
+}
+// kopya: geometri/malzeme paylaşılır (bellek), dönüşüm ayrı
+const A = name => ASSETS[name] ? ASSETS[name].clone(true) : null;
+// bir varlığın bütün meshlerini, verilen dönüşümlerle tek InstancedMesh grubuna çevir (taşlar, çimler, çit parçaları)
+function instAsset(name, mats) {
+  const src = typeof name === "string" ? ASSETS[name] : name; if (!src || !mats.length) return null; const g = new THREE.Group(); src.updateMatrixWorld(true);
+  src.traverse(o => { if (!o.isMesh || !o.visible) return; const im = new THREE.InstancedMesh(o.geometry, o.material, mats.length), local = o.matrixWorld.clone(), m = new THREE.Matrix4();
+    mats.forEach((w, i) => im.setMatrixAt(i, m.multiplyMatrices(w, local))); im.castShadow = o.castShadow; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); });
+  return g;
+}
+
 /* ---------- kendi taraması: GLB/GLTF (Polycam, Scaniverse) ya da USDZ (iPhone nesne tarama). Yükleyiciler yalnızca gerekince gelir. ---------- */
 const modelCache = new Map();
 export function loadModel(id, getBlob, ext) {
@@ -339,7 +373,13 @@ function fitModel(src, m) {
 }
 
 /* ---------- tezgâh: görünüm değiştirme ekranı. Ağaç döner tabla üstünde, sera ışığında bir çalışma tezgâhında. ---------- */
-function workbench(M) {
+function workbench(M, glb) {
+  if (glb && ASSETS.tezgah) { const g = new THREE.Group(), t = A("tezgah"); t.position.y = -.9; g.add(t); g.userData.glb = true;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshBasicMaterial({ color: 0xf3f2ec })); wall.position.set(0, 1.2, -2.6); g.add(wall);
+    const fm = new THREE.MeshStandardMaterial({ color: 0x8f9696, roughness: .5, metalness: .3 });
+    for (let i = -5; i <= 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.035, 5, .035), fm); b.position.set(i * .85, 1.2, -2.55); g.add(b); }
+    for (const y of [.35, 1.25]) { const b = new THREE.Mesh(new THREE.BoxGeometry(10, .035, .035), fm); b.position.set(0, y, -2.55); g.add(b); }
+    return g; }
   const g = new THREE.Group(), add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   // tezgâh tablası ve önündeki kalın kuşak
   add(rbox(2.6, .06, 1.2, .012), M.plank, 0, -.03, -.18); add(rbox(2.6, .12, .06, .01), M.plank, 0, -.12, .4);
@@ -369,7 +409,7 @@ function turntable() { // döner tabla: ahşap disk, metal göbek
 /* ---------- görünüm seçicisi için önizleme ---------- */
 export function preview(host, getBlob) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y";
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .02, 20), root = new THREE.Group(); scene.add(root);
   // sera ışığı: yukarıdan yumuşak, önden hafif güneş
@@ -389,7 +429,8 @@ export function preview(host, getBlob) {
   const up = () => { drag = null; }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   size(); new ResizeObserver(size).observe(host); frame();
   return {
-    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); if (bench) scene.remove(bench); bench = workbench(M); scene.add(bench); }
+    set(tree, sp, s, phase) { const my = ++tok; if (s !== season) { season = s; M = materials(s); if (bench) scene.remove(bench); bench = workbench(M); scene.add(bench);
+        loadAssets().then(() => { if (!run || !ASSETS.tezgah || bench?.userData.glb) return; scene.remove(bench); bench = workbench(M, true); scene.add(bench); }).catch(() => {}); }
       if (cur) root.remove(cur); cur = new THREE.Group(); cur.add(turntable()); const bz = makeBonsai(tree, sp, season, phase, M); cur.add(bz); root.add(cur); lift();
       // kadraj: ağacın kutusuna göre
       const fit = () => { const b = new THREE.Box3().setFromObject(bz).union(new THREE.Box3(new THREE.Vector3(-.22, -.03, -.22), new THREE.Vector3(.22, .02, .22))), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * .5;
@@ -402,10 +443,11 @@ export function preview(host, getBlob) {
 
 /* ---------- sahne ---------- */
 export function mount(host, api) {
-  const R = rngOf(42);
+  let rf = rngOf(42), rCount = 0, rStatic = 0; const R = () => (rCount++, rf());
+  const rReset = (skip = 0) => { rf = rngOf(42); rCount = 0; for (let i = 0; i < skip; i++) R(); };
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.3)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(56, 1, .05, 400);
   let season = api.season(), M = materials(season);
@@ -430,22 +472,41 @@ export function mount(host, api) {
   const SKY = { sun: new THREE.Vector3(), el: .5, cloud: 0, night: false };
 
   /* zemin ve sabit bahçe */
-  function buildStatic() {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), M.gravel); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
+  // en yakın yol noktasına göre yan: -1 sol (duvar), +1 sağ (çit)
+  function sideOf(v) { let best = 1e9, bs = 0; for (let s = 0; s <= PL; s += .5) { const p = at(s), d = (p.x - v.x) ** 2 + (p.z - v.z) ** 2; if (d < best) { best = d; bs = s; } }
+    const p = at(bs), n = nrm(bs); return Math.sign((v.x - p.x) * n.x + (v.z - p.z) * n.z) || 1; }
+  // arka plan: duvarın ardında sedirler ve çamlar, çitin ardında bambunun arasında akçaağaçlar; duvar dibinde kayalar (yerleri serbest)
+  function seasonLeaves(root, maple) { if (!maple) return; const tint = { spring: 0x9cc25a, summer: null, autumn: [0xc8452a, 0xdc6a2c, 0xe39a34][(root.id || 0) % 3], winter: null }[season]; // yaprak dokusu gri, renk malzemeden
+    root.traverse(o => { if (!o.isMesh) return; const ms = [].concat(o.material); if (!ms.some(m => m?.userData?.leaf)) return;
+      if (season === "winter") { o.visible = false; return; } if (tint == null) return; o.material = ms.map(m => { if (!m.userData.leaf) return m; const c = m.clone(); c.color.set(tint); return c; }); if (o.material.length === 1) o.material = o.material[0]; }); }
+  function bgTrees() { const rb = rngOf(321), ms = {}; bgLeafSpots = []; const put = (name, q, ry, k) => { if (!ASSETS[name]) return; if (name.startsWith("akcaagac")) bgLeafSpots.push({ x: q.x, z: q.z, r: 2.6 * k }); (ms[name] ||= []).push(new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(k, k, k))); };
+    const P = (s, side, off) => { const sc = clamp(s, 0, PL), p = at(sc), n = nrm(sc), tg = tan(sc), q = new THREE.Vector3(p.x + n.x * side * off, 0, p.z + n.z * side * off); if (s > PL) q.addScaledVector(tg, s - PL); if (s < 0) q.addScaledVector(tg, s); return q; };
+    for (let s = -4; s < PL + 9; s += 3.2 + rb() * 2.6) { const big = rb() < .72; put(big ? (rb() < .5 ? "sedir_1" : "sedir_2") : (rb() < .5 ? "cam_1" : "cam_2"), P(s, -1, big ? 6.4 + rb() * 3.5 : 5.5 + rb() * .8), rb() * 6, big ? .85 + rb() * .35 : .9 + rb() * .3); }
+    for (let s = 1; s < PL + 6; s += 6 + rb() * 5) put(rb() < .5 ? "akcaagac_1" : "akcaagac_2", P(s, 1, 5.6 + rb() * 2.2), rb() * 6, .85 + rb() * .3);
+    for (let s = 0; s < PL + 2; s += 3.5 + rb() * 4) put("kaya_" + (1 + (rb() * 4 | 0)), P(s, -1, 4.1 + rb() * .25), rb() * 6, .8 + rb() * .5);
+    for (let s = 2; s < PL; s += 6 + rb() * 6) put("kaya_" + (1 + (rb() * 4 | 0)), P(s, 1, 4.05 + rb() * .2), rb() * 6, .6 + rb() * .4);
+    for (let s = -1; s < PL + 2; s += 4 + rb() * 4) put(rb() < .5 ? "cali_1" : "cali_2", P(s, rb() < .5 ? -1 : 1, 3.7 + rb() * .4), rb() * 6, .8 + rb() * .5);
+    for (const [name, list] of Object.entries(ms)) { let src = name; if (name.startsWith("akcaagac")) { src = A(name); seasonLeaves(src, true); }
+      const g = instAsset(src, list); if (g) world.add(g); } }
+  function buildStatic() { rReset(0);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), M.gravel); ground.visible = false; // yeni zemin buildStops'ta (zemin.js) ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
     // basamak taşları (tobi-ishi): yol boyunca, hafif sağa sola
     // yuvarlak kenarlı, üstü düz, koyu taşlar; üst yüz açık, yanlar koyu (konum ve boyutlar eskisiyle aynı sırayla üretilir)
-    snowS = []; const stones = [], snowSt = [], rs = rngOf(77);
+    snowS = []; const stones = [], snowSt = [], rs = rngOf(77), GA = !!ASSETS.tas_1, tasM = [[], [], [], [], [], []]; let ti = 0;
     for (let s = .3; s < PL; s += .62) { const p = at(s), n = nrm(s), off = Math.sin(s * 2.1) * .12, rr = .24 + R() * .06, sz = .82 + R() * .2, ry = R() * 3;
+      if (GA) { const k = rr / .27, m = new THREE.Matrix4().compose(new THREE.Vector3(p.x + n.x * off, 0, p.z + n.z * off), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(k, 1, k * sz));
+        tasM[(ti++ * 7 + 3) % 6].push(m); rs(); rs(); rs(); rs(); continue; }
       const g = displace(lathe(V2([[0, -.03], [rr + .012, -.03], [rr, .05], [rr - .02, .074], [rr - .06, .085], [0, .085]]), 24), .018, 4, s);
       g.scale(1, 1, sz); g.rotateY(ry); g.translate(p.x + n.x * off, -.005, p.z + n.z * off);
       const pp = g.attributes.position, cc = new Float32Array(pp.count * 3); for (let i = 0; i < pp.count; i++) { const k = .62 + .38 * clamp((pp.getY(i) - .03) / .045, 0, 1); cc[i * 3] = cc[i * 3 + 1] = cc[i * 3 + 2] = k; }
       g.setAttribute("color", new THREE.BufferAttribute(cc, 3)); stones.push(g);
       if (rs() < .75) { const sg = ni(lathe(V2([[0, .014], [rr * .5, .012], [rr * .66, .004], [rr * .7, 0]]), 16)); sg.scale(1, 1, sz * (.7 + rs() * .3)); sg.rotateY(rs() * 6); sg.translate(p.x + n.x * off + (rs() - .5) * .06, .081, p.z + n.z * off + (rs() - .5) * .06); snowSt.push(sg); } }
-    const sm = new THREE.Mesh(THREE.mergeGeometries(stones), M.step); sm.receiveShadow = true; sm.castShadow = true; world.add(sm);
-    const ss = new THREE.Mesh(THREE.mergeGeometries(snowSt), M.snow); ss.receiveShadow = true; snowS.push(ss); world.add(ss);
+    if (GA) tasM.forEach((ms, k) => { const g = instAsset("tas_" + (k + 1), ms) || (ms.length && instAsset("tas_1", ms)); if (g) world.add(g); });
+    else { const sm = new THREE.Mesh(THREE.mergeGeometries(stones), M.step); sm.receiveShadow = true; sm.castShadow = true; world.add(sm);
+      const ss = new THREE.Mesh(THREE.mergeGeometries(snowSt), M.snow); ss.receiveShadow = true; snowS.push(ss); world.add(ss); }
     // yolun iki yanında yosun şeritleri
     const mg = []; for (let s = 0; s < PL; s += .9) for (const side of [-1, 1]) { const p = at(s), n = nrm(s); const g = new THREE.PlaneGeometry(.9 + R() * .7, .6 + R() * .5); g.rotateZ(R() * 3); g.rotateX(-Math.PI / 2); g.translate(p.x + n.x * side * (.62 + R() * .3), .004 + mg.length * .00002, p.z + n.z * side * (.62 + R() * .3)); mg.push(g); }
-    const mm = new THREE.Mesh(THREE.mergeGeometries(mg), M.moss); mm.receiveShadow = true; mm.renderOrder = 2; world.add(mm); // tırmık izinin üstünde
+    mg.forEach(g => g.dispose()); // eski yosun şeritleri yerine zemin.js'deki yosun çimi (R çağrıları aynı kaldı)
     // bambu çit (takegaki): yolun iki yanında, ağaçların arkasında
     const poles = [], rails = [];
     for (const side of [-1, 1]) { let prev = null;
@@ -453,25 +514,56 @@ export function mount(host, api) {
         const h = 1.65 + (R() - .5) * .06; const g = new THREE.CylinderGeometry(.028, .03, h, 7); g.translate(q.x, h / 2, q.z); poles.push(g);
         if (prev && Math.round(s / .16) % 3 === 0) for (const y of [.4, 1.0, 1.45]) { const d = q.clone().sub(prev), L = d.length(); const rg = new THREE.CylinderGeometry(.022, .022, L * 3.1, 6); rg.rotateZ(Math.PI / 2); rg.rotateY(-Math.atan2(d.z, d.x)); rg.translate((q.x + prev.x) / 2, y, (q.z + prev.z) / 2); rails.push(rg); }
         if (Math.round(s / .16) % 3 === 0) prev = q; } }
-    const fence = new THREE.Mesh(THREE.mergeGeometries(poles), M.bambooDry); fence.castShadow = fence.receiveShadow = true; world.add(fence);
-    const rail = new THREE.Mesh(THREE.mergeGeometries(rails), M.bambooRail); rail.castShadow = true; world.add(rail);
+    const WALL = !!(ASSETS.duvar && ASSETS.cit); // yeni sınır: yolun solunda (-1) sıvalı duvar, sağında (+1) bambu çit
+    if (!WALL) { const fence = new THREE.Mesh(THREE.mergeGeometries(poles), M.bambooDry); fence.castShadow = fence.receiveShadow = true; world.add(fence);
+      const rail = new THREE.Mesh(THREE.mergeGeometries(rails), M.bambooRail); rail.castShadow = true; world.add(rail); }
+    else { const seg = (name, side, step, off) => { const ms = [];
+        for (let s = -3; s < PL + 3; s += step) { const sc = clamp(s, 0, PL), p = at(sc), n = nrm(sc), tg = tan(sc), q = new THREE.Vector3(p.x + n.x * side * off, 0, p.z + n.z * side * off);
+          if (s < 0 || s > PL) q.addScaledVector(tg, s < 0 ? s : s - PL);
+          const f = n.clone().multiplyScalar(-side); ms.push(new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(f.x, f.z), 0)), new THREE.Vector3(1, 1, 1))); }
+        return instAsset(name, ms); };
+      const w = seg("duvar", -1, 2.92, 4.6), c = seg("cit", 1, 1.95, 4.6); if (w) { w.position.y = .02; world.add(w); } if (c) { c.position.y = .02; world.add(c); }
+      if (ASSETS.duvar_kose) { const p = at(0), n = nrm(0), tg = tan(0), k = A("duvar_kose"); k.position.set(p.x - n.x * 4.6, .02, p.z - n.z * 4.6).addScaledVector(tg, -3 - 1.5); k.rotation.y = Math.atan2(n.x, n.z); world.add(k); } }
     // çitin arkasında bambu korusu; yolun son 11 m'si açık kalır, ilerideki ev görünsün
     const bn = 420, bam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .045, 1, 6), M.bamboo, bn), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < bn; i++) { const s = R() * (PL - 11), side = R() < .5 ? -1 : 1, p = at(s), n = nrm(s), off = 5.2 + R() * 4, h = 5 + R() * 4; e.set((R() - .5) * .12, 0, (R() - .5) * .12); q.setFromEuler(e);
       m4.compose(new THREE.Vector3(p.x + n.x * side * off, h / 2, p.z + n.z * side * off), q, new THREE.Vector3(1, h, 1)); bam.setMatrixAt(i, m4); }
+    if (WALL) for (let i = 0; i < bn; i++) { bam.getMatrixAt(i, m4); const v = new THREE.Vector3().setFromMatrixPosition(m4); if (sideOf(v) < 0) { m4.makeScale(0, 0, 0); bam.setMatrixAt(i, m4); } }
     bam.computeBoundingSphere(); bam.castShadow = true; world.add(bam);
     const bl = 500, bleaves = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8).scale(1, 1.7, 1), new THREE.MeshStandardMaterial({ roughness: .85 }), bl), rlc = rngOf(91), lc = new THREE.Color();
     for (let i = 0; i < bl; i++) { const s = R() * (PL - 11), side = R() < .5 ? -1 : 1, p = at(s), n = nrm(s), off = 5.2 + R() * 4.5, y = 3.5 + R() * 5;
       m4.compose(new THREE.Vector3(p.x + n.x * side * off, y, p.z + n.z * side * off), q.identity(), new THREE.Vector3(.5 + R() * .6, .25 + R() * .2, .5 + R() * .6)); bleaves.setMatrixAt(i, m4);
       lc.setHSL(.23 + rlc() * .05, .45 + rlc() * .12, .42 + rlc() * .12); bleaves.setColorAt(i, lc); }
+    if (WALL) for (let i = 0; i < bl; i++) { bleaves.getMatrixAt(i, m4); const v = new THREE.Vector3().setFromMatrixPosition(m4); if (sideOf(v) < 0) { m4.makeScale(0, 0, 0); bleaves.setMatrixAt(i, m4); } }
     bleaves.computeBoundingSphere(); world.add(bleaves);
+    if (WALL) bgTrees();
     // girişte taş fener
     // ev yolun bittiği yerin ilerisinde, girişten bakınca çitlerin arasındaki koridorun ucunda görünecek kadar sağda
-    house = makeHouse(); { const pe = at(PL), te = tan(PL), ne = nrm(PL); house.position.copy(pe).addScaledVector(te, 8).addScaledVector(ne, HOUSE_SIDE); house.rotation.y = Math.atan2(-te.x, -te.z) - .25; house.scale.setScalar(1.25); world.add(house); }
+    house = ASSETS.ev ? new THREE.Group().add(A("ev")) : makeHouse(); { const pe = at(PL), te = tan(PL), ne = nrm(PL); house.position.copy(pe).addScaledVector(te, 8).addScaledVector(ne, HOUSE_SIDE); house.rotation.y = Math.atan2(-te.x, -te.z) - .25; house.scale.setScalar(ASSETS.ev ? 1 : 1.25); world.add(house); }
     lantern = makeLantern(); const lp = at(1.2), ln = nrm(1.2); lantern.position.set(lp.x - ln.x * 1.3, 0, lp.z - ln.z * 1.3); world.add(lantern);
+    if (ASSETS.fener_buyuk) { const f = A("fener_buyuk"); for (const c of [...lantern.children]) if (!c.isLight) lantern.remove(c); lantern.add(f); f.rotation.y = Math.atan2(ln.x, ln.z) + .5;
+      lantern.userData.win = { material: { set emissiveIntensity(v) {} } }; }
+    rStatic = rCount;
   }
-  let lantern, lanternLight, house, snowS = [], snowD = []; const HOUSE_SIDE = 2;
-  const showSnow = () => { for (const m of snowS.concat(snowD)) m.visible = !!SKY.snowy; };
+  let lantern, lanternLight, house, snowS = [], snowD = [], ground = null, bgLeafSpots = []; const HOUSE_SIDE = 2;
+  const showSnow = () => { for (const m of snowS.concat(snowD)) m.visible = false; }; // eski elle yapılmış kar örtüleri: artık kar gölgelendiriciyle birikiyor
+  // bütün sahne malzemelerine kar/ıslaklık yaması (zaten yamalı olan atlanır)
+  const patchAll = () => fx.patchScene(world, (o, m) => { const n = (m.name || "").toLowerCase();
+    return n.startsWith("leaf") || m.userData?.leaf || m === M.blob || m === M.cards?.maple || m.alphaTest > 0 ? { foliage: true } : n.startsWith("lampwin") || n.startsWith("shoji") || m === lampWin ? { stick: .3, porous: .3 } : {}; });
+  // saçak altı ve ağaç altı: yukarıdan derinlik haritası (kar varken, sahne değişince bir kez)
+  let shadowDue = false; const snowShadowLater = () => { shadowDue = true; kick?.(); };
+  function snowShadowNow() { if (!shadowDue || insp || !(fx.uniforms.uSnow.value > .002 || wst.snow > .002)) return; shadowDue = false;
+    const b = new THREE.Box3(); for (let s = -4; s <= PL + 4; s += 1) b.expandByPoint(at(s)); b.expandByVector(new THREE.Vector3(5.5, 0, 5.5)); b.min.y = -.1; b.max.y = 6;
+    fx.renderSnowShadow(renderer, scene, b); }
+  /* hava birikimi: kar yağdıkça yavaşça birikir, ısınınca erir; yağmurda ıslanır, sonra yavaşça kurur. Durum telefonda saklanır.
+     Hava denemesi açıkken gerçek durum değişmez; seçilen havanın sonucu birkaç saniyede görünür. */
+  const WKEY = "bonsai.bahceHava";
+  let wst = (() => { try { return JSON.parse(localStorage.getItem(WKEY) || "null"); } catch (e) { return null; } })() || fx.initState(api.weather() || {});
+  fx.catchUp(wst, Date.now(), api.weather() || {}); let hwMove = true, testSt = null;
+  const saveW = () => { try { localStorage.setItem(WKEY, JSON.stringify(wst)); } catch (e) {} };
+  function weatherTarget() { if (!api.wtest?.()) { testSt = null; return wst; } const c = (api.weather() || {}).weather_code ?? 0;
+    const snow = c === 75 || c === 86 ? .8 : c === 73 ? .5 : c === 85 ? .4 : c === 71 ? .28 : c === 77 ? .18 : 0, wet = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? .85 : 0;
+    return testSt = { snow, wet }; }
   /* Yolun sonunda, sisin içinde eski bir Japon evi (minka): taş temel, yükseltilmiş döşeme, engawa, şoji cephe, kalın saz kırma çatı.
      45–50 m uzakta durduğu için az poligon; ayrıntıyı sis ve siluet taşır. */
   function makeHouse() {
@@ -526,10 +618,12 @@ export function mount(host, api) {
   }
   /* duraklar: 0 giriş, sonra her ağaç bir kaide, en sonda çelik sehpası */
   let buildTok = 0;
-  function buildStops(list) { buildTok++;
+  function buildStops(list) { buildTok++; rReset(rStatic);
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
     stops = []; pedestals = []; bench = null; snowD = []; const lampStone = [], lampGlass = [], lampSnow = [], lampPos = [], zones = [];
-    const addLamp = (lamp, tw, a) => { const put = g0 => { g0.rotateY(a); g0.translate(lamp.x, 0, lamp.z); return g0; }, P = toroParts(.33);
+    const lampM = [[], []];
+    const addLamp = (lamp, tw, a) => { if (ASSETS.fener_kucuk) { lampM[0].push(new THREE.Matrix4().compose(lamp.clone().setY(0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(1, 1, 1))); zones.push({ c: lamp.clone(), r0: .13, R: .42 }); lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); return; }
+      const put = g0 => { g0.rotateY(a); g0.translate(lamp.x, 0, lamp.z); return g0; }, P = toroParts(.33);
       lampStone.push(...P.st.map(put)); lampGlass.push(...P.gl.map(put)); lampSnow.push(...P.sn.map(put)); zones.push({ c: lamp.clone(), r0: .13, R: .42 });
       lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); }; // ışık fenerin biraz üstünde, ağaca doğru
     const cut = list.find(x => x.kind === "c"); list = list.filter(x => x.kind !== "c");
@@ -553,6 +647,13 @@ export function mount(host, api) {
         for (const x of [-.52, .52]) for (const z of [-.16, .16]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.05, top, .05), wood); l.position.set(x, top / 2, z); l.castShadow = true; g.add(l); }
         const n0 = Math.min(it.n || 3, 9); for (let k = 0; k < n0; k++) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(.045, .035, .08, 10), new THREE.MeshStandardMaterial({ color: 0x9a5a3a, roughness: .9 })); pot.position.set(-.45 + k * (.9 / Math.max(1, n0 - 1)), top + .065, (k % 2 - .5) * .12); pot.castShadow = true; g.add(pot);
           const sprout = makeTree("c" + k, { h: .1, r0: .005, branches: 3, leaf: ["#6f9e4c", "#84b25a"], card: "broad", leafS: .02, perPad: 12, spread: .9, roots: 0, radial: 5 }, M); sprout.position.copy(pot.position).add(new THREE.Vector3(0, .04, 0)); g.add(sprout); }
+      } else if (ASSETS.kaide) {
+        const kd = A(i % 2 && ASSETS.kaide_b ? "kaide_b" : "kaide"); g.add(kd);
+        var bz = makeBonsai(it.t, it.sp, season, it.phase, M);
+        { const hit = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .75, 8), hitMat); hit.position.y = .36; hit.userData.hit = true; bz.add(hit); }
+        if (it.t.model && api.model) { const tok = buildTok, md = it.t.model, host0 = bz;
+          loadModel(md.id, api.model, md.ext).then(obj => { if (!obj || tok !== buildTok) return; for (const c of [...host0.children]) if (!c.userData.hit) host0.remove(c); host0.add(fitModel(obj, md)); patchAll(); snowShadowLater(); shadowAt = -1; dirty = true; kick(); }).catch(() => {}); }
+        bz.position.y = top; bz.rotation.y = Math.PI + (R() - .5) * .4; g.add(bz);
       } else {
         // kaide: yuvarlak kenarlı taş blok, dibinde yosun eteği, üstünde taş tabla; karda tablanın kenarı beyazlanır
         const blk = new THREE.Mesh(displace(rbox(.46, top - .06, .46, .05), .01, 3.2, i * 7), M.stone); blk.position.y = (top - .06) / 2; blk.castShadow = blk.receiveShadow = true; g.add(blk);
@@ -569,9 +670,10 @@ export function mount(host, api) {
       dyn.add(g);
       // arkada 1–3 metre mesafede ağaçlar: akçaağaç ve çam, mevsime göre
       for (let k = 0; k < 3; k++) {
-        const off = 1.8 + R() * 1.6, along = (k - 1) * 1.6 + (R() - .5) * .8, q = ped.clone().addScaledVector(n, side * off).addScaledVector(tg, along);
+        const W = !!(ASSETS.duvar && ASSETS.cit), off0 = 1.8 + R() * 1.6, off = W ? 1.75 + (off0 - 1.8) * .4 : off0, along = (k - 1) * 1.6 + (R() - .5) * .8, q = ped.clone().addScaledVector(n, side * off).addScaledVector(tg, along);
         if (!clear(q)) continue;
-        const maple = R() < .55, h = 2.6 + R() * 1.6;
+        const maple = R() < .55, h = 2.6 + R() * 1.6, gl = maple ? (k % 2 ? "akcaagac_2" : "akcaagac_1") : (k % 2 ? "cam_2" : "cam_1");
+        if (W && ASSETS[gl]) { if (maple && season === "spring") R(); const tr = A(gl); tr.scale.setScalar(h / (maple ? 4.8 : 5)); tr.position.copy(q); tr.rotation.y = R() * 6; seasonLeaves(tr, maple); dyn.add(tr); continue; }
         const look = maple ? { leaf: { spring: ["#8cbc5a", "#a2cc6a", "#79a84c"], summer: ["#4c7f36", "#5c9141", "#3f6e2e"], autumn: ["#c7422a", "#e1622c", "#ad3224", "#e79a35"], winter: [] }[season], bare: season === "winter", blossom: season === "spring" && R() < .4 ? ["#f3c2d1", "#f7d6e0"] : null }
           : { leaf: ["#3d5c3a", "#4a6c43", "#33502f"], snow: season === "winter" && SKY.snowy };
         const tr = makeTree(1000 + i * 10 + k, { h, r0: .09, branches: maple ? 7 : 6, card: maple ? "maple" : "needle", leafS: maple ? .2 : .22, perPad: look.bare ? 0 : 40, twigs: look.bare ? 6 : 0, padH: maple ? 1.2 : .7, spread: maple ? 1.2 : 1.4, dark: !maple, roots: 0, ...look }, M);
@@ -579,7 +681,9 @@ export function mount(host, api) {
       }
       // kaide yanında budanmış çalı (o-karikomi)
       { const q = ped.clone().addScaledVector(n, side * .7).addScaledVector(tg, (R() < .5 ? -1 : 1) * .85);
-        const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); }
+        // GLB çalı: alçak ve kaidenin yanına kaymış, ağacın arkasında koyu fon olmasın (koyu yeşil ardıç onunla karışıyordu)
+        if (ASSETS.cali_1) { const b = A(i % 2 && ASSETS.cali_2 ? "cali_2" : "cali_1"); b.position.copy(q).addScaledVector(tg, Math.sign(q.clone().sub(ped).dot(tg)) * .35); b.rotation.y = i * 1.7; b.scale.setScalar(.42); dyn.add(b); } else {
+        const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); } }
       // bakış yüksekliği: varsayılan boydaki ağaçta aynı; daha uzun/kısa ağaçta ya da taramada orantılı (kaskad aşağı sarktığı için biraz daha alçak)
       const hh = it.t?.model ? (it.t.model.hcm || 45) / 100 : ((it.t?.look?.h || 44) / 100 + .09), look = ped.clone(); look.y = top + .24 * clamp(hh / .53, .7, 1.35) * (it.t?.look?.style === "kengai" && !it.t?.model ? .75 : 1);
       // alçak taş fener (oki-dōrō): kaidenin yol tarafında, kameraya yakın köşede; ağacın önünü kapatmaz
@@ -594,11 +698,12 @@ export function mount(host, api) {
     if (cut) { // aynı kaide kodu, ayrı durak
       const p = at(BS), n = nrm(BS), ped = p.clone().addScaledVector(n, BLAT), top = .62, g = new THREE.Group(); g.position.copy(ped); g.rotation.y = Math.atan2(n.x, n.z) + .12;
       // ahşap tezgâh: tahta tabla, kalın ayaklar, altında kuşak; saksılar kenarlı pişmiş toprak
+      if (ASSETS.sehpa) g.add(A("sehpa")); else {
       const wood = M.plank, tb = new THREE.Mesh(rbox(1.2, .05, .42, .014), wood); tb.position.y = top; tb.castShadow = tb.receiveShadow = true; g.add(tb);
       for (const x of [-.52, .52]) for (const z of [-.16, .16]) { const l = new THREE.Mesh(rbox(.056, top - .02, .056, .012), wood); l.position.set(x, (top - .02) / 2, z); l.castShadow = true; g.add(l); }
       for (const z of [-.16, .16]) { const ap = new THREE.Mesh(rbox(1.0, .06, .026, .008), wood); ap.position.set(0, top - .06, z); ap.castShadow = true; g.add(ap); }
       for (const x of [-.52, .52]) { const ap = new THREE.Mesh(rbox(.026, .06, .3, .008), wood); ap.position.set(x, top - .06, 0); g.add(ap); }
-      { const sn = new THREE.Mesh(rbox(1.12, .014, .36, .006), M.snow); sn.position.y = top + .027; g.add(sn); snowD.push(sn); }
+      { const sn = new THREE.Mesh(rbox(1.12, .014, .36, .006), M.snow); sn.position.y = top + .027; g.add(sn); snowD.push(sn); } }
       const potG = lathe(V2([[0, -.04], [.033, -.04], [.04, .022], [.049, .026], [.049, .04], [.042, .04], [.039, .03], [0, .03]]), 16), soilG = new THREE.CircleGeometry(.038, 14).rotateX(-Math.PI / 2).translate(0, .031, 0);
       const n0 = Math.min(cut.n || 3, 9); for (let k = 0; k < n0; k++) { const pot = new THREE.Mesh(potG, M.pot); pot.add(new THREE.Mesh(soilG, M.potSoil)); pot.position.set(-.45 + k * (.9 / Math.max(1, n0 - 1)), top + .065, (k % 2 - .5) * .12); pot.castShadow = true; g.add(pot);
         const sprout = makeTree("c" + k, { h: .1, r0: .005, branches: 3, leaf: ["#6f9e4c", "#84b25a"], card: "broad", leafS: .02, perPad: 12, spread: .9, roots: 0, radial: 5 }, M); sprout.position.copy(pot.position).add(new THREE.Vector3(0, .04, 0)); g.add(sprout); }
@@ -609,10 +714,13 @@ export function mount(host, api) {
       const bl = ped.clone().addScaledVector(tan(BS), -.95).addScaledVector(n, -.3); bl.y = 0; addLamp(bl, ped, .4);
       lampPos.unshift(lampPos.pop()); // girişten görünen ilk fenerler önce ışık alsın
     }
+    lampM.forEach((ms, k) => { const g = instAsset(k ? "fener_kucuk_b" : "fener_kucuk", ms); if (g) dyn.add(g); });
     if (lampStone.length) { const a = new THREE.Mesh(THREE.mergeGeometries(lampStone), M.stone), b = new THREE.Mesh(THREE.mergeGeometries(lampGlass), lampWin), c = new THREE.Mesh(THREE.mergeGeometries(lampSnow), M.snow);
       a.castShadow = a.receiveShadow = true; c.castShadow = true; dyn.add(a, b, c); snowD.push(c); }
     if (lantern) zones.push({ c: lantern.position.clone(), r0: .3, R: .72 });
-    dyn.add(rakeMesh(zones)); showSnow();
+    // zemin: tırmıklı çakıl, dere taşı şeridi, yosun çimi, süs çimi; kar ve ıslaklık gölgelendiriciyle
+    if (ground) ground.dispose(); ground = makeGround({ THREE, at, nrm, tan, PL, zones, season, rng: rngOf(4242), fx, leafSpots: bgLeafSpots }); dyn.add(ground.group);
+    showSnow(); patchAll(); snowShadowLater();
     placeLamps(lampPos);
     if (stops.length > 1) { const p1 = stops[1].ped, p2 = (stops[2] || stops[1]).ped, L = stops[0].look; L.set(p1.x * .6 + p2.x * .4, .6, p1.z * .6 + p2.z * .4); }
     buildCamPath();
@@ -670,7 +778,7 @@ export function mount(host, api) {
     sunL.color.setHSL(lerp(.07, .11, day), lerp(.8, .35, day), lerp(.62, .9, day));
     if (SKY.night) sunL.color.set(0x9db2d8); // ay ışığı
     hemi.intensity = SKY.night ? .95 : lerp(.7, 1.05, day) * (1 - .2 * SKY.cloud) + .35 * SKY.cloud;
-    hemi.color.set(SKY.night ? 0x4a5f8c : SKY.cloud > .6 ? 0xd9dde2 : 0xdbe7f3); hemi.groundColor.set(SKY.night ? 0x1c2230 : 0x6b6450);
+    hemi.color.set(SKY.night ? 0x4a5f8c : SKY.cloud > .6 ? 0xd9dde2 : 0xdbe7f3); hemi.groundColor.set(SKY.night ? 0x1c2230 : SKY.snowy ? 0x9a9ea4 : 0x6a7048); // yosun çiminden yeşilimsi sekme ışığı
     // alacakaranlık: güneş ufkun altına inince Preetham yerine geçişli kubbe
     const dusk = clamp((.03 - el) / .25, 0, 1); nightSky.visible = dusk > 0; sky.visible = dusk < 1;
     nightSky.material.uniforms.top.value.set(0x111f40).lerp(new THREE.Color(0x3d5a8a), 1 - dusk);
@@ -679,18 +787,19 @@ export function mount(host, api) {
     const fogC = SKY.night ? new THREE.Color(0x141b2b) : new THREE.Color().setHSL(.58, lerp(.35, .08, SKY.cloud), lerp(.62, .78, day) * (1 - .1 * SKY.cloud));
     if (!SKY.night && el < .18) fogC.lerp(new THREE.Color(0xf1c79a), clamp((.18 - el) * 4, 0, .6));
     // karanlıkta sis gökyüzünün ufuk rengine karışır: uzaktaki ev ve ağaçlar gökyüzünden açık, soluk bir leke gibi durmaz
+    fx.setSky(fogC.clone().lerp(new THREE.Color(0xdfe8f2), .4), SKY.night ? .3 : 1); hwMove = true;
     fogC.multiplyScalar(lerp(.5, 1, clamp((el + .06) / .2, 0, 1))); // güneş battıkça sis de kararır
     if (dusk > 0) fogC.lerp(nightSky.material.uniforms.top.value.clone().multiplyScalar(.7), Math.sqrt(dusk)); // uzaktaki siluetler gökyüzünden koyu kalır
-    scene.fog = new THREE.FogExp2(fogC, SKY.night ? .03 : lerp(.022, .06, SKY.cloud * .7 + (code === 45 || code === 48 ? .6 : 0)));
+    scene.fog = new THREE.FogExp2(fogC, SKY.night ? .03 : lerp(.011, .055, SKY.cloud * .7 + (code === 45 || code === 48 ? .7 : 0))); // açık havada hafif pus (Bonsai Empire), sisli havada yoğun
     clouds.material.opacity = SKY.cloud * (SKY.night ? .25 : .95); clouds.material.color.set(SKY.cloud > .6 ? 0xc6cbd2 : 0xffffff);
     if (SKY.night) clouds.material.color.set(0x2a3346);
     stars.material.opacity = SKY.night ? 1 - SKY.cloud : 0; moon.material.opacity = SKY.night ? 1 - SKY.cloud * .8 : 0;
     moon.position.set(-60, 120, -180); moon.lookAt(0, 0, 0);
     renderer.toneMappingExposure = SKY.night ? 1.12 : lerp(.85, .95, day) * (1 + .2 * SKY.cloud); SKY.expBase = renderer.toneMappingExposure;
-    showSnow(); lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; applyLampLights();
+    showSnow(); lanternLight.intensity = SKY.night || el < .05 ? 2.2 : 0; lantern.userData.win.material.emissiveIntensity = lanternLight.intensity ? 2 : 0; lampWin.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; for (const m of LAMP_WINS) m.emissiveIntensity = lanternLight.intensity ? 2.2 : 0; for (const m of SHOJIS) m.emissiveIntensity = lanternLight.intensity ? 1.3 : 0; applyLampLights();
     // incelemede ağaca vuran ışık o anki ışığa uysun: gece fener sarısı, gündüz güneşin rengi
     if (lanternLight.intensity) { keyL.color.set(0xffb45a); keyL.intensity = 1.1; } else { keyL.color.copy(sunL.color); keyL.intensity = .5 + .25 * sunL.intensity; }
-    if (house) { const sj = house.userData.shoji, lit = !!lanternLight.intensity; // gece şoji içeriden yanar, sisin arkasında kaybolmaz
+    if (house?.userData.shoji) { const sj = house.userData.shoji, lit = !!lanternLight.intensity; // gece şoji içeriden yanar, sisin arkasında kaybolmaz
       if (sj.fog === lit) { sj.fog = !lit; sj.needsUpdate = true; } sj.color.set(lit ? 0x1a140e : 0xffffff); sj.emissiveIntensity = lit ? 1.4 : 0; }
     // şiddet hava kodundan: çisenti az, sağanak ve fırtına çok; kar da öyle
     const amt = SKY.snowy ? (code === 75 || code === 86 ? 1 : code === 73 ? .7 : code === 77 ? .3 : .45)
@@ -823,11 +932,41 @@ export function mount(host, api) {
     renderer.getDrawingBufferSize(dbs); const w = dbs.x, h = dbs.y;
     if (!fbTex || fbTex.image.width !== w || fbTex.image.height !== h) { fbTex?.dispose(); [rtA, rtB].forEach(r => r && r.dispose());
       fbTex = new THREE.FramebufferTexture(w, h); rtA = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); rtB = new THREE.WebGLRenderTarget(w >> 2, h >> 2, rtOpt); }
-    placeCam(); cam.layers.set(0); renderer.setRenderTarget(null); renderer.render(scene, cam); renderer.copyFramebufferToTexture(fbTex);
+    placeCam(); cam.layers.set(0); drawScene(true); renderer.setRenderTarget(null); renderer.copyFramebufferToTexture(fbTex);
     blurMat.uniforms.t.value = fbTex; blurMat.uniforms.dir.value.set(0, 0); pass(blurMat, rtA);
     for (const r of [1, 2, 3.5]) { blurMat.uniforms.t.value = rtA.texture; blurMat.uniforms.dir.value.set(r / rtA.width, 0); pass(blurMat, rtB);
       blurMat.uniforms.t.value = rtB.texture; blurMat.uniforms.dir.value.set(0, r / rtA.height); pass(blurMat, rtA); }
     renderer.setRenderTarget(null); showMat.uniforms.a.value = fbTex; showMat.uniforms.b.value = rtA.texture;
+  }
+  /* Alan derinliği (hafif): sahne yarı kayan noktalı bir hedefe çizilir, ağacın gerisi yumuşakça bulanır, ton eşleme en sonda yapılır.
+     Tiny Glade'deki kadar kısa değil: odak çevresi net, ancak ~1,4 kat uzaktan sonra başlayıp birkaç metrede tamamlanır. */
+  const dof = { on: api.dof ? api.dof() !== false : true, rt: null, h1: null, h2: null, focus: 4 };
+  const quadMat = (frag, uni, tm) => new THREE.ShaderMaterial({ uniforms: uni, depthTest: false, depthWrite: false, toneMapped: tm, vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: frag });
+  const dofBlur = quadMat("uniform sampler2D t; uniform vec2 dir; varying vec2 vU; void main(){ vec4 c = texture2D(t, vU) * .227; c += (texture2D(t, vU + dir * 1.38) + texture2D(t, vU - dir * 1.38)) * .316; c += (texture2D(t, vU + dir * 3.23) + texture2D(t, vU - dir * 3.23)) * .07; gl_FragColor = c; }",
+    { t: { value: null }, dir: { value: new THREE.Vector2() } }, false);
+  const dofComp = quadMat(`uniform sampler2D tC; uniform sampler2D tB; uniform sampler2D tD; uniform float near, far, focus, amt; varying vec2 vU;
+    float lin(float d){ float z = d * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
+    void main(){ vec4 c = texture2D(tC, vU); vec4 b = texture2D(tB, vU); float dist = lin(texture2D(tD, vU).x);
+      float k = smoothstep(focus * 1.4, focus * 1.4 + 8., dist) * amt + smoothstep(focus * .5, focus * .22, dist) * amt * .45;
+      vec3 col = mix(c.rgb, b.rgb, clamp(k, 0., 1.));
+      float l = dot(col, vec3(.2126, .7152, .0722)); col = mix(vec3(l), col, 1.1); // hafif doygunluk (ACES griliğini dengeler)
+      gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, { tC: { value: null }, tB: { value: null }, tD: { value: null }, near: { value: .1 }, far: { value: 200 }, focus: { value: 4 }, amt: { value: .85 } }, true);
+  function drawScene(force) {
+    if (!dof.on || (insp && !force)) { renderer.setRenderTarget(null); renderer.render(scene, cam); return; }
+    renderer.getDrawingBufferSize(dbs); const w = dbs.x, h = dbs.y;
+    if (!dof.rt || dof.rt.width !== w || dof.rt.height !== h) { dof.rt?.dispose(); dof.h1?.dispose(); dof.h2?.dispose();
+      dof.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w, h) });
+      dof.h1 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { type: THREE.HalfFloatType }); dof.h2 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { type: THREE.HalfFloatType }); }
+    renderer.setRenderTarget(dof.rt); renderer.render(scene, cam);
+    dofBlur.uniforms.t.value = dof.rt.texture; dofBlur.uniforms.dir.value.set(0, 0); pass(dofBlur, dof.h1);
+    for (const r of [1, 2.4]) { dofBlur.uniforms.t.value = dof.h1.texture; dofBlur.uniforms.dir.value.set(r / dof.h1.width, 0); pass(dofBlur, dof.h2);
+      dofBlur.uniforms.t.value = dof.h2.texture; dofBlur.uniforms.dir.value.set(0, r / dof.h1.height); pass(dofBlur, dof.h1); }
+    const st = stops[clamp(Math.round(pos), 0, stops.length - 1)]; if (st?.look) dof.focus = Math.max(1.2, cam.position.distanceTo(st.look));
+    const u = dofComp.uniforms; u.tC.value = dof.rt.texture; u.tB.value = dof.h1.texture; u.tD.value = dof.rt.depthTexture; u.near.value = cam.near; u.far.value = cam.far; u.focus.value = dof.focus;
+    pass(dofComp, null);
   }
   let insp = null; // { st, obj, home:{parent,pos,quat}, from:Matrix, t, dir, ry, rx, vy }
   const setLayer = (o, l) => o.traverse(x => x.layers.set(l));
@@ -872,7 +1011,7 @@ export function mount(host, api) {
   function kick() { if (!looping && running) { looping = true; lastT = performance.now(); requestAnimationFrame(frame); } }
   function frame(t) {
     if (!running) { looping = false; return; }
-    const busy = dragging || pos !== target || bt !== btTo || btDone !== btTo || !!fall || dirty || lastStop !== target || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t < 1 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
+    const busy = hwMove || dragging || pos !== target || bt !== btTo || btDone !== btTo || !!fall || dirty || lastStop !== target || fr.off !== fr.toOff || fr.back !== fr.toBack || (insp && (insp.t < 1 || Math.abs(insp.vy) > .001 || rot)) || (insp && insp.dir < 0);
     if (!busy) { looping = false; return; } requestAnimationFrame(frame);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
     if (insp) { stepInspect(dt); if (insp) { drawInspect(); return; } dirty = true; }
@@ -907,7 +1046,9 @@ export function mount(host, api) {
       p.needsUpdate = true; fall.position.set(cam.position.x, 0, cam.position.z); dirty = true; }
     if (Math.abs(fr.toOff - fr.off) > 1e-4 || Math.abs(fr.toBack - fr.back) > 1e-4) { const a = 1 - Math.exp(-dt * 4); fr.off += (fr.toOff - fr.off) * a; fr.back += (fr.toBack - fr.back) * a;
       if (Math.abs(fr.toOff - fr.off) < 5e-4) fr.off = fr.toOff; if (Math.abs(fr.toBack - fr.back) < 5e-4) fr.back = fr.toBack; applyOffset(); dirty = true; }
-    if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; api.onPos?.(pos); }
+    if (hwMove) { hwMove = fx.sync(weatherTarget(), dt, testSt ? 1.2 : 4); dirty = true; }
+    if (shadowDue) snowShadowNow();
+    if (dirty) { placeCam(); drawScene(); dirty = false; api.onPos?.(pos); }
   }
 
   /* dokunma: yatay sürükleme kaideler arasında gezdirir; kısa dokunuş ağaca (incelemeye ya da o kaideye gitmeye) */
@@ -1001,7 +1142,7 @@ export function mount(host, api) {
 
   let sig = "";
   function sync() {
-    const s2 = api.season(); const list = api.stops(); applyWeatherCode();
+    const s2 = api.season(); const list = api.stops(); applyWeatherCode(); hwMove = true; snowShadowLater();
     const nsig = s2 + (SKY.snowy ? "*" : "") + "|" + list.map(x => x.kind + x.id + (x.sp?.id || "") + (x.phase || "") + (x.n || "") + (x.t?.look ? JSON.stringify(x.t.look) : "") + (x.t?.model ? JSON.stringify(x.t.model) : "")).join(",");
     if (s2 !== season) { season = s2; M = materials(season); world.clear(); buildStatic(); }
     if (nsig !== sig) { const first = !sig, nT = list.filter(x => x.kind !== "c").length, wantB = btTo === 1 || (first && Math.round(pos) === nT + 1); sig = nsig; buildStops(list);
@@ -1010,8 +1151,13 @@ export function mount(host, api) {
     applyWeather(); dirty = true; kick();
   }
   buildStatic(); sync(); resize();
+  // gerçekçi varlıklar (GLB) arkadan yüklenir; gelince sahne aynı yerleşimle yeniden kurulur. Yüklenemeyen varlığın yerine eski model kalır.
+  loadAssets().then(n => { if (!n) return; world.clear(); buildStatic(); sig = ""; sync(); shadowAt = -1; dirty = true; kick(); }).catch(e => console.error("varlık kurulumu", e));
   kick();
   const wTimer = setInterval(() => { if (running) applyWeather(); }, 5 * 60e3);
+  const hTimer = setInterval(() => { const n = Date.now(); fx.stepAccum(wst, (n - (wst.t || n)) / 36e5, api.weather() || {}); wst.t = n; saveW(); if (wst.snow > .002) snowShadowLater(); hwMove = true; kick(); }, 60e3);
+  const onVis = () => { if (document.visibilityState === "visible") { fx.catchUp(wst, Date.now(), api.weather() || {}); saveW(); hwMove = true; kick(); } };
+  document.addEventListener("visibilitychange", onVis);
 
   return {
     setFrame(top, bot, noCache, snap) { frameFor(top, bot, noCache, snap); },
@@ -1022,10 +1168,11 @@ export function mount(host, api) {
       if (bt > 0 || btTo) { pendGo = clamp(i, 0, stops.length - 1); btTo = 0; btw = null; kick(); return; } lastStop = -1; spring = false; tw = null; jump = null; target = clamp(i, 0, stops.length - 1); kick(); },
     setFront, hasBench: () => !!bench, pickAt: (x, y) => pick({ clientX: x, clientY: y }), probe(s, l, y = .6) { placeCam(); const v = at(s).addScaledVector(nrm(s), l); v.y = y; v.project(cam); const r = el.getBoundingClientRect(); return [Math.round(r.left + (v.x + 1) / 2 * r.width), Math.round(r.top + (1 - v.y) / 2 * r.height)]; }, inspect(on) { const st = stops[Math.round(pos)]; if (on && st && Math.abs(pos - target) < .03) enterInspect(st); if (!on) leaveInspect(); }, get inspecting() { return !!insp; }, get stop() { return Math.round(target); }, count: () => stops.length,
     pause() { running = false; }, resume() { if (running || bd) return; running = true; dirty = true; resize(); kick(); },
-    render() { if (insp) return drawInspect(); placeCam(); renderer.render(scene, cam); },
+    render() { if (insp) return drawInspect(); placeCam(); drawScene(); },
+    setDof(on) { dof.on = !!on; dirty = true; kick(); },
     screenOf(k) { const st = k === stops.length ? bench : stops[k], o = st && (st.bz || st.g); if (!o) return null; placeCam(); const v = new THREE.Vector3(); o.getWorldPosition(v); v.y += st.bz ? .25 : .1; v.project(cam); const r = el.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     look: k => stops[k]?.look?.toArray(),
-    peek(p) { const o = pos; pos = p; placeCam(); renderer.render(scene, cam); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ fr: [+fr.toOff.toFixed(3), +fr.toBack.toFixed(3)], bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
-    dispose() { running = false; clearInterval(wTimer); renderer.dispose(); el.remove(); },
+    peek(p) { const o = pos; pos = p; placeCam(); drawScene(); pos = o; }, camera: () => cam, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, el: +SKY.el.toFixed(3), night: SKY.night, fog: scene.fog ? "#" + scene.fog.color.getHexString() + " " + scene.fog.density.toFixed(3) : null }), dbg: () => ({ fr: [+fr.toOff.toFixed(3), +fr.toBack.toFixed(3)], bt, btTo, pos, target, dragTo, vx, dragging, looping, ry: insp ? insp.ry : null }),
+    dispose() { running = false; clearInterval(wTimer); clearInterval(hTimer); document.removeEventListener("visibilitychange", onVis); renderer.dispose(); el.remove(); },
   };
 }
