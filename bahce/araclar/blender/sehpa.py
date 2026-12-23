@@ -31,10 +31,10 @@ def mat_wood():
     gz = noise(m, comb(m, math_node(m, "MULTIPLY", x, 35), math_node(m, "MULTIPLY", y, 35), math_node(m, "MULTIPLY", z, 1.2)), 3.0, 5, .6)
     mf = node(m, "ShaderNodeMix"); mf.data_type = "FLOAT"; link(m, ax, mf.inputs[0]); link(m, gx, mf.inputs[2]); link(m, gz, mf.inputs[3])
     g = mf.outputs[0]
-    base = ramp(m, pv, [(0, srgb("#9a7a5a")), (.5, srgb("#8c735e")), (1, srgb("#a2927c"))])  # sıcak sedir -> gümüşi eskimiş
-    c = mix_col(m, math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", g, .35), 1.5, clamp=True), srgb("#7a5e46"), base)
+    base = ramp(m, pv, [(0, srgb("#b8987a")), (.5, srgb("#a89078")), (1, srgb("#c0b09a"))])  # sıcak sedir -> gümüşi eskimiş
+    c = mix_col(m, math_node(m, "MULTIPLY", math_node(m, "SUBTRACT", g, .35), 1.5, clamp=True), srgb("#957a60"), base)
     low = math_node(m, "SUBTRACT", 1.0, math_node(m, "DIVIDE", z, .12, clamp=True), clamp=True)
-    c = mix_col(m, math_node(m, "MULTIPLY", low, .4), c, srgb("#6a5642"))
+    c = mix_col(m, math_node(m, "MULTIPLY", low, .4), c, srgb("#85705c"))
     set_base(m, c, .82); return m
 
 
