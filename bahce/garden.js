@@ -7,6 +7,8 @@
 import * as THREE from "./three.min.js";
 import { makeGround } from "./zemin.js";
 import { fx } from "./havafx.js";
+import { makeBonsai, lookDefaults } from "./bonsai.js";
+export { lookDefaults };
 
 /* ---------- küçük yardımcılar ---------- */
 function rngOf(seed) { let a = typeof seed === "string" ? [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0, 1779033703) : seed >>> 0;
@@ -274,7 +276,7 @@ function makeTree(seed, o, M) {
 }
 
 /* ---------- bonsai: saksı + ağaç (gerçek tarama gelene kadar yer tutucu) ---------- */
-function makeBonsai(tree, sp, season, phase, M) {
+function makeBonsaiOld(tree, sp, season, phase, M) { // eski yer tutucu (yedek)
   const g = new THREE.Group(), grp = sp?.group || "evg", id = sp?.id || "";
   const decid = grp === "dec" || /maple|trident|elm|zelkova|beech|hornbeam|larch|ginkgo|cherry|mume|crab|hawthorn|wisteria|pomegranate/.test(id);
   const bare = decid && grp !== "tro" && (phase === "dormant" || phase === "waking" || (phase == null && season === "winter"));
@@ -620,7 +622,7 @@ export function mount(host, api) {
     world.remove(dyn); dyn.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dyn = new THREE.Group(); world.add(dyn);
     stops = []; pedestals = []; bench = null; snowD = []; const lampStone = [], lampGlass = [], lampSnow = [], lampPos = [], zones = [];
     const lampM = [[], []];
-    const addLamp = (lamp, tw, a) => { if (ASSETS.fener_kucuk) { lampM[ASSETS.fener_kucuk_b && lampM[0].length > lampM[1].length ? 1 : 0].push(new THREE.Matrix4().compose(lamp.clone().setY(0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(1, 1, 1))); zones.push({ c: lamp.clone(), r0: .13, R: .42 }); lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); return; }
+    const addLamp = (lamp, tw, a) => { if (ASSETS.fener_kucuk) { lampM[0].push(new THREE.Matrix4().compose(lamp.clone().setY(0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(1, 1, 1))); zones.push({ c: lamp.clone(), r0: .13, R: .42 }); lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); return; }
       const put = g0 => { g0.rotateY(a); g0.translate(lamp.x, 0, lamp.z); return g0; }, P = toroParts(.33);
       lampStone.push(...P.st.map(put)); lampGlass.push(...P.gl.map(put)); lampSnow.push(...P.sn.map(put)); zones.push({ c: lamp.clone(), r0: .13, R: .42 });
       lampPos.push(lamp.clone().lerp(tw, .35).setY(1.0)); }; // ışık fenerin biraz üstünde, ağaca doğru
@@ -679,7 +681,8 @@ export function mount(host, api) {
       }
       // kaide yanında budanmış çalı (o-karikomi)
       { const q = ped.clone().addScaledVector(n, side * .7).addScaledVector(tg, (R() < .5 ? -1 : 1) * .85);
-        if (ASSETS.cali_1) { const b = A(i % 2 && ASSETS.cali_2 ? "cali_2" : "cali_1"); b.position.copy(q); b.rotation.y = i * 1.7; b.scale.setScalar(.55); dyn.add(b); } else {
+        // GLB çalı: alçak ve kaidenin yanına kaymış, ağacın arkasında koyu fon olmasın (koyu yeşil ardıç onunla karışıyordu)
+        if (ASSETS.cali_1) { const b = A(i % 2 && ASSETS.cali_2 ? "cali_2" : "cali_1"); b.position.copy(q).addScaledVector(tg, Math.sign(q.clone().sub(ped).dot(tg)) * .35); b.rotation.y = i * 1.7; b.scale.setScalar(.42); dyn.add(b); } else {
         const bush = makeTree(5000 + i, { h: .5, r0: .02, branches: 5, leaf: ["#4f7a3a", "#5d8a44", "#44702f"], card: "broad", leafS: .09, perPad: 60, padW: 1.6, padH: 1.3, spread: 1.6, roots: 0 }, M); bush.position.copy(q); dyn.add(bush); } }
       // bakış yüksekliği: varsayılan boydaki ağaçta aynı; daha uzun/kısa ağaçta ya da taramada orantılı (kaskad aşağı sarktığı için biraz daha alçak)
       const hh = it.t?.model ? (it.t.model.hcm || 45) / 100 : ((it.t?.look?.h || 44) / 100 + .09), look = ped.clone(); look.y = top + .24 * clamp(hh / .53, .7, 1.35) * (it.t?.look?.style === "kengai" && !it.t?.model ? .75 : 1);
@@ -945,7 +948,9 @@ export function mount(host, api) {
     float lin(float d){ float z = d * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }
     void main(){ vec4 c = texture2D(tC, vU); vec4 b = texture2D(tB, vU); float dist = lin(texture2D(tD, vU).x);
       float k = smoothstep(focus * 1.4, focus * 1.4 + 8., dist) * amt + smoothstep(focus * .5, focus * .22, dist) * amt * .45;
-      gl_FragColor = vec4(mix(c.rgb, b.rgb, clamp(k, 0., 1.)), 1.);
+      vec3 col = mix(c.rgb, b.rgb, clamp(k, 0., 1.));
+      float l = dot(col, vec3(.2126, .7152, .0722)); col = mix(vec3(l), col, 1.1); // hafif doygunluk (ACES griliğini dengeler)
+      gl_FragColor = vec4(col, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`, { tC: { value: null }, tB: { value: null }, tD: { value: null }, near: { value: .1 }, far: { value: 200 }, focus: { value: 4 }, amt: { value: .85 } }, true);

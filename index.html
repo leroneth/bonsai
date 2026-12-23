@@ -1287,7 +1287,7 @@ const LPC = { brown: ["#6a4b3a", "Kahve, sırsız"], grey: ["#55575a", "Koyu gri
 const autoPot = st0 => st0 === "kengai" ? "deep" : st0 === "bunjin" ? "tray" : "rect";
 function lookSheet(id) {
   const t = tree(id), sp = SPM[t.sp], L = { ...(t.look || {}) }, pend = new Map(); let md = t.model ? { ...t.model } : null, pv = null, potSet = !!t.look?.pot;
-  const H0 = sp?.group === "tro" ? 48 : 44;
+  let H0 = sp?.group === "tro" ? 48 : 44, D0 = null; // türün gerçek varsayılanları bahce/bonsai.js'ten gelir
   sheet(`${sh(`Tezgâhta · ${esc(t.name)}`)}<div class="lkprev" id="lkp"><div class="lkmsg" id="lkmsg">Döner tablayı parmağınla çevir</div></div>
     <label class="f">Stil</label><div class="chips hs" id="lkst" style="margin-top:4px">${Object.entries(LOOKS).map(([k, [n]]) => `<button type="button" class="chip" data-v="${k}">${n}</button>`).join("")}</div>
     <p class="tiny muted" id="lkd" style="margin:-4px 2px 0"></p>
@@ -1297,7 +1297,7 @@ function lookSheet(id) {
     <label class="f">Saksı rengi <span class="muted" id="lkpcv" style="font-weight:500"></span></label><div class="sw" id="lkpc">${Object.entries(LPC).map(([k, [c, n]]) => `<button type="button" data-v="${k}" style="background:${c}" aria-label="${n}"></button>`).join("")}</div>
     <div class="sec">Kendi taraman</div><div class="card" id="lkm"></div>
     <div class="btns eq" style="margin-top:14px"><button class="btn pri" id="lksv">Kaydet</button><button class="btn" id="lkrs">Türüne göre</button></div>`);
-  const eff = () => ({ style: L.style || "moyogi", h: L.h || H0, k: L.k || 1, pot: L.pot || autoPot(L.style || "moyogi"), pc: L.pc || null });
+  const eff = () => ({ style: L.style || "moyogi", h: L.h || H0, k: L.k || 1, pot: L.pot || (D0 && (L.style || "moyogi") === "moyogi" ? D0.pot : autoPot(L.style || "moyogi")), pc: L.pc || null });
   const getBlob = mid => pend.has(mid) ? pend.get(mid) : MDB.get(mid);
   let raf = 0; const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => pv && pv.set({ ...t, look: { ...L }, model: md }, sp, gApi.season(), WT.on && WT.s ? null : treePhase(t)?.k || null)); };
   const paint = () => { const e = eff();
@@ -1332,7 +1332,7 @@ function lookSheet(id) {
     if (Object.keys(L).length) t.look = { ...L }; else delete t.look; if (md) t.model = md; else delete t.model;
     t.unk = (t.unk || []).filter(x => x !== "look"); save(); closeSheet(); toast("Görünüm kaydedildi"); route(); if (G) G.sync(); };
   paint(); for (const q of ["#lkst", "#lkpo"]) { const row = $(q), on = row.querySelector(".on"); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - 16); } // seçili olan görünsün
-  import("./bahce/garden.js").then(m => { if (!$("#lkp")) return; pv = m.preview($("#lkp"), getBlob); redraw();
+  import("./bahce/garden.js").then(m => { if (!$("#lkp")) return; try { D0 = m.lookDefaults(sp); H0 = D0.h || H0; paint(); } catch {} pv = m.preview($("#lkp"), getBlob); redraw();
     $("#lkp").addEventListener("modelerror", () => { $("#lkmsg").textContent = "Tarama açılamadı. Başka bir dışa aktarım biçimi dene."; }); window._lkStop = () => { pv?.dispose(); pv = null; window._lkStop = null; }; })
     .catch(() => { $("#lkmsg").textContent = "Önizleme açılamadı"; });
 }

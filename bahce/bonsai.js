@@ -216,8 +216,9 @@ function flowerAtlas() {
     const fl = (x, y, R, tone, petals = 5, cen = true) => { g.fillStyle = grey(tone); for (let k = 0; k < petals; k++) { const a = k / petals * TAU + r(); g.beginPath(); g.ellipse(x + Math.cos(a) * R * .5, y + Math.sin(a) * R * .5, R * .5, R * .36, a, 0, TAU); g.fill(); }
       if (cen) { g.fillStyle = "rgb(236,206,90)"; g.beginPath(); g.arc(x, y, R * .22, 0, TAU); g.fill(); } };
     const cell = (v, f) => { g.save(); g.translate((v % 2) * 256, (v >> 1) * 256); g.beginPath(); g.rect(4, 4, 248, 248); g.clip(); f(); g.restore(); };
-    cell(0, () => { g.strokeStyle = grey(150); g.lineWidth = 2; for (let i = 0; i < 26; i++) { const a = (r() - .5) * 1.6, d = 60 + r() * 120, x = 128 + Math.sin(a) * d * .8, y = 236 - Math.cos(a) * d * .75;
-      g.beginPath(); g.moveTo(128, 240); g.lineTo(x, y); g.stroke(); } for (let i = 0; i < 26; i++) { const a = (r() - .5) * 1.6, d = 70 + r() * 110; fl(128 + Math.sin(a) * d * .85, 236 - Math.cos(a) * d * .78, 14 + r() * 5, 225 + r() * 30); } });
+    cell(0, () => { g.strokeStyle = grey(150); g.lineWidth = 2.5; for (let i = 0; i < 14; i++) { const a = (r() - .5) * 1.4, d = 70 + r() * 90; g.beginPath(); g.moveTo(128, 245); g.lineTo(128 + Math.sin(a) * d * .8, 240 - Math.cos(a) * d * .8); g.stroke(); }
+      const fs = []; for (let i = 0; i < 46; i++) { const a = (r() - .5) * 1.5, d = 80 + r() * 105; fs.push([128 + Math.sin(a) * d * .82, 238 - Math.cos(a) * d * .8 - Math.cos(a) * 10, 18 + r() * 7]); }
+      fs.sort((p, q) => q[1] - p[1]); for (const [x, y, R] of fs) { g.fillStyle = grey(150, .5); g.beginPath(); g.arc(x + 1.5, y + 2, R * .8, 0, TAU); g.fill(); fl(x, y, R, 228 + r() * 27); } });
     cell(1, () => { g.strokeStyle = grey(120); g.lineWidth = 4; g.beginPath(); g.moveTo(128, 250); g.lineTo(120, 20); g.stroke(); for (let i = 0; i < 7; i++) fl(124 + (r() - .5) * 60, 220 - i * 30, 26 + r() * 8, 225 + r() * 30); });
     cell(2, () => { for (let i = 0; i < 3; i++) { const x = 128 + (i - 1) * 62, y = 120 + (i % 2) * 40; fl(x, y, 62, 230 + r() * 25, 5, false); g.fillStyle = grey(190, .6); g.beginPath(); g.arc(x, y, 10, 0, TAU); g.fill(); } });
     cell(3, () => { for (let i = 0; i < 30; i++) { const t = i / 30, x = 128 + (r() - .5) * 70 * (1 - t), y = 240 - t * 220; fl(x, y, 18 * (1 - t * .5), 200 + r() * 50, 4, false); } });
@@ -236,7 +237,7 @@ function soilTex(kind, season) {
   return cached("soil-" + kind + "-" + (season === "winter" ? "w" : season === "autumn" ? "a" : "s"), () => {
     const S = 256, c = mkCanvas(S, S), g = c.getContext("2d"), r = rngOf(kind), img = g.createImageData(S, S), n1 = tileNoise(S, S, 5, 5, 4, 3), n2 = tileNoise(S, S, 40, 40, 2, 4);
     const winter = season === "winter", autumn = season === "autumn";
-    const moss = winter ? ["#46591c", "#556824", "#384a17", "#6f7c36", "#62702c"] : autumn ? ["#405818", "#506a20", "#324714", "#6e7f30", "#808a3c"] : ["#385316", "#46621b", "#2d4313", "#5e7a26", "#7a8e36"];
+    const moss = winter ? ["#46591c", "#556824", "#384a17", "#6f7c36", "#62702c"] : autumn ? ["#405818", "#506a20", "#324714", "#6e7f30", "#808a3c"] : ["#33501a", "#405e1c", "#283f13", "#557224", "#6f8432"];
     const soil = ["#3a2d23", "#4a3a2d", "#2e241c", "#5a4635"];
     for (let i = 0; i < S * S; i++) { const o = i * 4, a = n1[i], b = n2[i];
       let col; if (kind === "moss") col = hexRGB(moss[0]).map((v, k) => v * (.75 + a * .5 + (b - .5) * .3));
@@ -247,7 +248,7 @@ function soilTex(kind, season) {
     const dots = (n, cols, s0, s1, mask) => { for (let i = 0; i < n; i++) { const x = r() * S, y = r() * S; if (mask && !mask(x, y)) continue; const s = s0 + r() * (s1 - s0);
       g.fillStyle = cols[r() * cols.length | 0]; g.beginPath(); g.ellipse(x, y, s, s * (.6 + r() * .4), r() * 3, 0, TAU); g.fill();
       if (x < s1 * 2 || y < s1 * 2) { g.beginPath(); g.ellipse(x + S, y + S, s, s * .8, 0, 0, TAU); g.fill(); } } };
-    if (kind === "moss") { dots(7000, moss, .7, 1.8); dots(900, [winter ? "#a39a58" : "#b6c25e", "#c4c86a"], .5, 1.2); dots(500, ["rgba(20,30,8,.6)"], .8, 1.6); }
+    if (kind === "moss") { dots(7000, moss, .7, 1.8); dots(700, [winter ? "#a39a58" : "#a6b456", "#b4bc60"], .5, 1.1); dots(1400, ["rgba(16,26,6,.65)"], .7, 1.5); }
     else if (kind === "soilmoss") { dots(4000, soil.concat(["#6b5644"]), .8, 2.2); const mm = (x, y) => n1[(y | 0) * S + (x | 0)] > .48; dots(9000, moss, .7, 1.8, mm); dots(600, ["#a6b257"], .5, 1.1, mm); }
     else if (kind === "aka") { dots(5000, ["#8a5a3a", "#9c6a44", "#6e4a30", "#b07a50"], 1.2, 2.6); dots(1200, ["#5f7a2a", "#4a6620"], .6, 1.4, (x, y) => n1[(y | 0) * S + (x | 0)] > .55); }
     else { dots(5000, soil.concat(["#6b5644", "#7a6450"]), .8, 2.4); dots(400, ["#d8d2c4", "#bdb5a5"], .6, 1.3); dots(300, ["rgba(60,40,25,.8)"], .4, .8); }
@@ -313,6 +314,7 @@ const BLOB = () => cached("blob", () => { const g = new THREE.IcosahedronGeometr
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + (fbm3(x * 2.3 + 5, y * 2.3, z * 2.3, 2) - .5) * .45; p.setXYZ(i, x * d, (y < 0 ? y * .55 : y) * d, z * d); }
   g.computeVertexNormals(); return g; });
 const BERRY = () => cached("berryg", () => new THREE.SphereGeometry(1, 6, 4));
+const BUDG = () => cached("budg", () => { const g = new THREE.ConeGeometry(1, 1, 5, 1, true); g.translate(0, .5, 0); return g; });
 const PEBBLE = () => cached("pebble", () => { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + (fbm3(x * 1.7, y * 1.7 + 3, z * 1.7, 2) - .5) * .5; p.setXYZ(i, x * d, y * d * .75, z * d); } g.computeVertexNormals(); return g; });
 
@@ -435,7 +437,7 @@ export function speciesLook(sp) {
   if (id === "trident") Object.assign(L, { recipe: "trident", leaf: "trident", leafS: .046, perTip: 4, pal: PAL.trident, bark: "trident", twig: "#8f7462", H: .36, r0: .021,
     pot: { shape: "round", fin: "glazeRed", w: .235, d: .235, h: .082, prof: "bowl" }, soil: "mossDome", dome: .024 });
   else if (/^pyracantha/.test(id)) Object.assign(L, { recipe: "pyracantha", leaf: "lance", mode: "shoot", leafS: .062, pal: PAL.pyra, gloss: true, blob: false, bark: "pyra", twig: "#6f5240", H: .3, r0: .0095,
-    pot: { shape: "oval", fin: "darkClay", w: .23, d: .17, h: .085, prof: "rolled" }, soil: "soilmoss", flower: { col: ["#fbf8ee", "#f3efe2"], v: 0 }, fruit: { col: ["#e2501f", "#d63f1b", "#ee6a24", "#c93a1a"] } });
+    pot: { shape: "oval", fin: "darkClay", w: .23, d: .17, h: .085, prof: "rolled" }, soil: "soilmoss", flower: { col: ["#f6f1de", "#efe8d2", "#fbf7ea"], v: 0 }, fruit: { col: ["#e2501f", "#d63f1b", "#ee6a24", "#c93a1a"] } });
   else if (id === "juniper") Object.assign(L, { recipe: "juniper", leaf: "scale", mode: "pad", leafS: .06, perTip: 6, pal: PAL.juniper, bark: "juniper", twig: "#6d5a4c", H: .27, r0: .016,
     pot: { shape: "round", fin: "terracotta", w: .21, d: .21, h: .058, prof: "shallow" }, soil: "perlite" });
   else if (grp === "con" || /larch|taxodium/.test(id)) {
@@ -733,11 +735,11 @@ export function makeBonsai(tree = {}, sp, season = "summer", phase = null, opts 
     const acc = new Map(); for (const C of cards) { if (!C.pad) continue; const x = C.p.x + C.d.x * C.l * .45, y = C.p.y + C.d.y * C.l * .45, z = C.p.z + C.d.z * C.l * .45;
       let A = acc.get(C.pad); if (!A) acc.set(C.pad, A = [0, 0, 0, 0, 0, 0, 0]); A[0]++; A[1] += x; A[2] += y; A[3] += z; A[4] += x * x; A[5] += y * y; A[6] += z * z; }
     const fits = []; for (const [pad, A] of acc) { if (A[0] < 10) continue; const n = A[0], mx = A[1] / n, my = A[2] / n, mz = A[3] / n;
-      const sx = Math.sqrt(Math.max(0, A[4] / n - mx * mx)), sy = Math.sqrt(Math.max(0, A[5] / n - my * my)), sz = Math.sqrt(Math.max(0, A[6] / n - mz * mz)), k = Lk.mode === "pad" ? (Lk.recipe ? .85 : .7) : autumn ? .75 : .85;
-      fits.push([V(mx, my - sy * .15, mz), Math.max(sx * k, .006), Math.max(sy * k, Math.max(sx, sz) * k * .38), Math.max(sz * k, .006), pad.i]); }
+      const sx = Math.sqrt(Math.max(0, A[4] / n - mx * mx)), sy = Math.sqrt(Math.max(0, A[5] / n - my * my)), sz = Math.sqrt(Math.max(0, A[6] / n - mz * mz)), k = Lk.mode === "pad" ? (Lk.recipe ? .85 : .7) : autumn ? .66 : .74;
+      fits.push([V(mx, my - sy * .15, mz), Math.max(sx * k, .006), Math.max(sy * k, Math.max(sx, sz) * k * .55), Math.max(sz * k, .006), pad.i]); }
     if (fits.length) { const bm = new THREE.InstancedMesh(BLOB(), blobMat(), fits.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
       fits.forEach(([cen, rx, ry, rz, pi], i) => { m4.compose(cen, q.setFromAxisAngle(UP, r() * TAU), V(rx, ry, rz)); bm.setMatrixAt(i, m4);
-        c.copy(cols[pi % cols.length]); if (winterTint) c.lerp(winterTint, .3); c.multiplyScalar(.45); bm.setColorAt(i, c); });
+        c.copy(cols[pi % cols.length]); if (winterTint) c.lerp(winterTint, .3); c.multiplyScalar(.4); bm.setColorAt(i, c); });
       bm.castShadow = true; bm.receiveShadow = true; bm.computeBoundingSphere(); bm.name = "padfill"; tree3.add(bm); }
   }
   /* çiçek ve meyve */
@@ -750,9 +752,9 @@ export function makeBonsai(tree = {}, sp, season = "summer", phase = null, opts 
       const h = V(-d.z, 0, d.x); if (h.lengthSq() < 1e-6) h.set(1, 0, 0); h.normalize(); h.applyAxisAngle(d, r() * 3); const h2 = V().crossVectors(d, h).normalize();
       if (hang) fc.push({ p, d, f: h, w: s, l: s, pad: T.pad, vi: Lk.flower.v, ci: -1 });
       else { const ho = V(T.d.x, 0, T.d.z); if (ho.lengthSq() < 1e-6) ho.set(1, 0, 0); ho.normalize().applyAxisAngle(UP, (r() - .5) * 1.2);
-        fc.push({ p: p.clone().addScaledVector(ho, -s * .35), d: ho.clone().addScaledVector(UP, .25).normalize(), f: UP.clone(), w: s, l: s, pad: T.pad, vi: Lk.flower.v, ci: -1 });
-        fc.push({ p, d, f: h, w: s * .8, l: s * .8, pad: T.pad, vi: Lk.flower.v, ci: -1 }); } }
-    if (fc.length) tree3.add(cardMesh(fc, flowerMat(), fcols, null, r, "flowers"));
+        const dd = ho.clone().addScaledVector(UP, .35).normalize(), ff = UP.clone().addScaledVector(ho, .55).normalize();
+        fc.push({ p: p.clone().addScaledVector(ho, -s * .45).addScaledVector(UP, .004), d: dd, f: ff, w: s, l: s, pad: T.pad, vi: Lk.flower.v, ci: -1 }); } }
+    if (fc.length) tree3.add(cardMesh(fc, flowerMat(), fcols, null, r, "flowers", 1.8));
   }
   if (fruiting || unripe) { const pos = [], tmp = V(), R = Lk.fruit.r * (unripe ? .8 : 1);
     for (const T of S.tips) { if (T.lvl < 2 || r() > (Lk.recipe ? .5 : .3) || pos.length > 190 * det) continue; const n = 7 + (r() * 8 | 0), c = T.p.clone().addScaledVector(UP, -R * 1.6).addScaledVector(T.d, -R);
@@ -762,6 +764,11 @@ export function makeBonsai(tree = {}, sp, season = "summer", phase = null, opts 
         cc.copy(fcol[r() * fcol.length | 0]); if (season === "winter" && !unripe) cc.multiplyScalar(.88); im.setColorAt(i, cc); });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.name = "berries"; tree3.add(im); } }
 
+  /* kış tomurcukları: çıplak yaprak dökenlerde uçlarda sivri, kızıl kahve tomurcuklar (trident fotoğrafındaki gibi) */
+  if (bare && !budding) { const tips = S.tips.filter(T => T.lvl >= 3); if (tips.length) {
+    const im = new THREE.InstancedMesh(BUDG(), bitsMat(), tips.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), bc = ["#5e3c2c", "#6a4432", "#4e3226"];
+    tips.forEach((T, i) => { const s = .0008 * (.8 + r() * .4) * Math.pow(sc, .3); m4.compose(T.p, q.setFromUnitVectors(UP, T.d.clone().normalize()), V(s, s * 3.4, s)); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(bc[r() * 3 | 0])); });
+    im.castShadow = true; im.computeBoundingSphere(); im.name = "buds"; tree3.add(im); } }
   /* toprak üstü süsler: perlit/pomza taneleri, küçük yuvarlak taş */
   { const bits = [], inner = pot.inner;
     const spot = (minR) => { for (let tries = 0; tries < 20; tries++) { const a = r() * TAU, q = Math.sqrt(r()) * .9, x = Math.cos(a) * inner.rx * q, z = Math.sin(a) * inner.rz * q; if (Math.hypot(x - tb.x, z - tb.z) > minR) return [x, z]; } return null; };
@@ -781,7 +788,7 @@ export function makeBonsai(tree = {}, sp, season = "summer", phase = null, opts 
 }
 
 /* yaprak/çiçek kartları: tek InstancedMesh, örnek başına atlas hücresi ve öbek normali */
-function cardMesh(cards, mat, cols, tint, r, name) {
+function cardMesh(cards, mat, cols, tint, r, name, upB = .7) {
   const base = CARD(), g = new THREE.BufferGeometry(); g.setIndex(base.index.clone()); for (const k of ["position", "normal", "uv"]) g.setAttribute(k, base.attributes[k].clone());
   const n = cards.length, aN = new Float32Array(n * 3), aUv = new Float32Array(n * 2);
   const im = new THREE.InstancedMesh(g, mat, n), m4 = new THREE.Matrix4(), X = V(), Z = V(), c = new THREE.Color();
@@ -790,7 +797,7 @@ function cardMesh(cards, mat, cols, tint, r, name) {
     m4.makeBasis(X.clone().multiplyScalar(C.w), Y.clone().multiplyScalar(C.l), Z.clone().multiplyScalar(C.l)); m4.setPosition(C.p); im.setMatrixAt(i, m4);
     // öbek normali: yastık merkezinden dışarı, yukarıya meyilli
     const pd = C.pad; let nx = 0, ny = 1, nz = 0;
-    if (pd) { const cx = C.p.x + Y.x * C.l * .5, cy = C.p.y + Y.y * C.l * .5, cz = C.p.z + Y.z * C.l * .5; nx = (cx - pd.c.x) / pd.rx; ny = (cy - pd.c.y) / pd.ry + .7; nz = (cz - pd.c.z) / pd.rz; }
+    if (pd) { const cx = C.p.x + Y.x * C.l * .5, cy = C.p.y + Y.y * C.l * .5, cz = C.p.z + Y.z * C.l * .5; nx = (cx - pd.c.x) / pd.rx; ny = (cy - pd.c.y) / pd.ry + upB; nz = (cz - pd.c.z) / pd.rz; }
     const l = Math.hypot(nx, ny, nz) || 1; aN[i * 3] = nx / l; aN[i * 3 + 1] = ny / l; aN[i * 3 + 2] = nz / l;
     aUv[i * 2] = (C.vi % 2) * .5; aUv[i * 2 + 1] = (1 - (C.vi >> 1)) * .5;
     c.copy(cols[r() * cols.length | 0]);
