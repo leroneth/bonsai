@@ -629,6 +629,7 @@ function doneRoute(id, b) {
 function snapUndo(t) { const snap = JSON.stringify(t); return () => { const i = st.trees.findIndex(x => x.id === t.id); if (i >= 0) { st.trees[i] = JSON.parse(snap); save(); } }; }
 
 /* ---------- fotoğraf deposu (IndexedDB) ---------- */
+const dofOn = () => { try { return localStorage.getItem("bonsai.dof") !== "0"; } catch (e) { return true; } };
 const MDB = { db: null,
   open() { return new Promise((res, rej) => { if (this.db) return res(this.db); let r; try { r = indexedDB.open("bonsai-model", 1); } catch (e) { return rej(e); }
     r.onupgradeneeded = () => r.result.createObjectStore("m", { keyPath: "id" }); r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => rej(r.error); }); },
@@ -944,7 +945,7 @@ function gardenStops() {
   return L;
 }
 const gApi = {
-  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops, model: id => MDB.get(id),
+  season: () => WT.on && WT.s ? WT.s : seasonKey(), stops: gardenStops, model: id => MDB.get(id), dof: () => dofOn(),
   weather: () => { const r = st.weather?.cur || null; if (!WT.on || !WPRE[WT.w]) return r; const p = WPRE[WT.w]; return { ...(r || {}), weather_code: p[1], cloud_cover: p[2] }; },
   sun: () => WT.on && TPRE[WT.t] ? { el: TPRE[WT.t][1], az: TPRE[WT.t][2] } : null,
   latlon: () => st.settings.lat != null ? [st.settings.lat, st.settings.lon] : null, startStop: () => gStop,
@@ -1832,9 +1833,12 @@ function viewSettings(app) {
   ${acc("metin", "Metinden ekle", "Claude'un hazırladığı kaydı yapıştır", `<p class="small muted" style="margin:0 0 10px">Claude'un hazırladığı ağaç ya da çelik kaydını buraya yapıştır. Var olan kayıtlara dokunmaz, sadece yenilerini ekler.</p><textarea id="mtxt" placeholder='{"cuttings":[…]}'></textarea><div class="btns eq" style="margin-top:10px"><button class="btn" id="madd">Ekle</button></div>`)}
   ${G3D ? acc("wtest", "Hava denemesi", WT.on ? "Açık · bahçenin üstünde seçiciler" : "Kapalı", `<p class="small muted" style="margin:0 0 10px">Bahçede yağmur, kar, sis, fırtına gibi her havayı, günün her saatini ve her mevsimi elle seçip görmek için. Ağaçlarının kayıtlarına ve sulama tahminine dokunmaz.</p>
     <label class="chk"><label><input type="checkbox" id="wton" ${WT.on ? "checked" : ""}>Bahçede deneme seçicilerini göster</label></label>`) : ""}
+  ${G3D ? acc("dof", "Alan derinliği", dofOn() ? "Açık · arka plan hafif bulanık" : "Kapalı", `<p class="small muted" style="margin:0 0 10px">Ağaca odaklanırken arkadaki bahçe hafifçe bulanır. Telefon ısınır ya da kayarken takılırsa kapatabilirsin.</p>
+    <label class="chk"><label><input type="checkbox" id="dofon" ${dofOn() ? "checked" : ""}>Arka planı bulanıklaştır</label></label>`) : ""}
   ${acc("su", "Su tahmini nasıl çalışıyor?", "Buharlaşma, saksı ve öğrenilen eşik", `<p class="small" style="margin:0">Her gün için havadan buharlaşma (ET₀, mm) alınır; saksı boyu, toprak, türün susuzluğu ve mevsimle çarpılıp son sulamadan beri toplanır. "Suladım" dediğin anlardaki toplam, o ağacın kuruma eşiği olarak öğrenilir; "Gerek yoktu" dediğinde eşik yukarı kayar. Bu bir tahmin: amacı ne zaman kontrol edeceğini söylemek, parmak testinin yerini almak değil.</p>`)}
   ${acc("kaynak", "Kaynaklar", Object.keys(SRC).length + 1 + " kaynak", `<ul class="small" style="margin:0;padding-left:18px">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${x.t}</a></li>`).join("")}<li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo hava ve iklim verisi</a></li></ul>`)}`;
   bindAcc();
+  if ($("#dofon")) $("#dofon").onchange = e => { try { localStorage.setItem("bonsai.dof", e.target.checked ? "1" : "0"); } catch (x) {} G?.setDof(e.target.checked); route(); };
   if ($("#wton")) $("#wton").onchange = e => { WT = e.target.checked ? { on: true } : {}; saveWT(); G?.sync(); route(); if (WT.on) toast("Bahçede havayı, saati ve mevsimi seçebilirsin"); };
   drawPush();
   $("#madd").onclick = () => { let j; try { j = JSON.parse($("#mtxt").value.trim().replace(/^```\w*|```$/g, "")); } catch (e) { return toast("Metin okunamadı"); }
