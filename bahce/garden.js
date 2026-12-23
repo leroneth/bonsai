@@ -409,7 +409,7 @@ function turntable() { // döner tabla: ahşap disk, metal göbek
 /* ---------- görünüm seçicisi için önizleme ---------- */
 export function preview(host, getBlob) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y";
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .02, 20), root = new THREE.Group(); scene.add(root);
   // sera ışığı: yukarıdan yumuşak, önden hafif güneş
@@ -447,7 +447,7 @@ export function mount(host, api) {
   const rReset = (skip = 0) => { rf = rngOf(42); rCount = 0; for (let i = 0; i < skip; i++) R(); };
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.3)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   host.appendChild(renderer.domElement); renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(56, 1, .05, 400);
   let season = api.season(), M = materials(season);
